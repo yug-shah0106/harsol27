@@ -2,7 +2,10 @@
 FROM node:24.21-bookworm-slim AS base
 # COREPACK_HOME outside /root so the non-root tools user can run the cached pnpm offline.
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH COREPACK_HOME=/corepack NEXT_TELEMETRY_DISABLED=1
-RUN corepack enable
+# OpenSSL lets Prisma's install pick the engine for OpenSSL 3. Without it Prisma guesses 1.1, and the Render
+# stage (whose curl brings OpenSSL 3) then looks for an engine that is not there and cannot download it.
+RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/* \
+  && corepack enable
 WORKDIR /app
 
 # ── Dependencies (cached until the lockfile changes) ──────────────────
