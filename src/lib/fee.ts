@@ -1,8 +1,9 @@
 /**
  * The seller fee (client decisions, 2026-10-15): ₹1,000 for 15 months, or ₹500 when paid by
- * 24 November 2026 (India time). Paid to the team by UPI; the Seller registration form shows it.
+ * 31 December 2026 (India time; extended from 24 November on 2026-12-12). Paid to the team by UPI; the Seller
+ * registration form, the home page and the Terms show it.
  */
-export const FEE = { months: 15, regular: 1000, offer: 500, offerLastDay: "2026-11-24" } as const;
+export const FEE = { months: 15, regular: 1000, offer: 500, offerLastDay: "2026-12-31" } as const;
 
 /**
  * The client's UPI QR code (public/): their printed Punjab National Bank code, module for module, in the
@@ -32,6 +33,6 @@ export function feeOn(day: string): FeeToday {
 
 export const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
-/** "2026-11-24" → "24 November 2026". */
+/** "2026-12-31" → "31 December 2026". */
 export const longDate = (day: string) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });

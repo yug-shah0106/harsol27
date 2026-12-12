@@ -22,7 +22,7 @@ const TITLE = { en: "Terms of use", hi: "उपयोग के नियम", g
 export default async function TermsPage() {
   const locale = await getLocale();
   return (
-    <ProsePage title={TITLE[locale]} updated="2026-11-02">
+    <ProsePage title={TITLE[locale]} updated="2026-12-12">
       <DraftNotice />
       {locale === "hi" ? <TermsHi /> : locale === "gu" ? <TermsGu /> : <TermsEn />}
     </ProsePage>
