@@ -44,6 +44,7 @@ test("dark mode: the toggle switches at once, is remembered, and every page stay
 test("the header stays at the top, with a line showing how far down the page you are", async ({ browser }) => {
   const page = await newPage(browser);
   await page.goto("/");
+  await page.waitForFunction(() => document.documentElement.classList.contains("lenis")); // started: the home page goes to the top as it starts, undoing an earlier scroll
   const progress = page.locator(".scroll-progress");
   const scale = () => progress.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
   expect(await scale()).toBeLessThan(0.05);
@@ -55,6 +56,7 @@ test("the header stays at the top, with a line showing how far down the page you
 test("home: the header is clear at the top and frosts as you scroll; a reload starts at the top", async ({ browser }) => {
   const page = await newPage(browser);
   await page.goto("/");
+  await page.waitForFunction(() => document.documentElement.classList.contains("lenis")); // started: the home page goes to the top as it starts, undoing an earlier scroll
   const header = page.getByRole("banner");
   const background = () => header.evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(await background()).toMatch(/\/ 0\)$|rgba\(0, 0, 0, 0\)/);
@@ -68,6 +70,7 @@ test("home: the header is clear at the top and frosts as you scroll; a reload st
 test("back to top appears once you have scrolled down, stays above the footer, and takes you (and the focus) back up", async ({ browser }) => {
   const page = await newPage(browser);
   await page.goto("/");
+  await page.waitForFunction(() => document.documentElement.classList.contains("lenis")); // started: the home page goes to the top as it starts, undoing an earlier scroll
   const backToTop = page.getByRole("button", { name: "Back to top" });
   await expect(backToTop).toHaveCount(0);
   await page.evaluate(() => window.scrollTo(0, 2000));
