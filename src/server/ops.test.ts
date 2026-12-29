@@ -31,7 +31,7 @@ describe("getOpsStatus", () => {
   it("raises the alarm when the worker stops or backups stop succeeding", async () => {
     const now = new Date();
     expect((await getOpsStatus(now)).urgent).toEqual([
-      "The background worker has never checked in: emails, photos and reminders are not being processed.",
+      "The background worker has never checked in: emails and photos are not being processed.",
       "No database backup has succeeded yet.",
     ]);
     await recordHeartbeat("worker", new Date(now.getTime() - 10 * 60_000));
@@ -39,7 +39,7 @@ describe("getOpsStatus", () => {
     await backup(new Date(now.getTime() - 2 * HOUR), false, { error: "pg_dump: connection refused" });
     const status = await getOpsStatus(now);
     expect(status.urgent).toEqual([
-      "The background worker last checked in 10 minutes ago: emails, photos and reminders are waiting.",
+      "The background worker last checked in 10 minutes ago: emails and photos are waiting.",
       "The last successful database backup was 30 hours ago.",
     ]);
     expect(status.attention).toContain("The latest backup attempt failed: pg_dump: connection refused.");

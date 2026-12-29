@@ -8,7 +8,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { fill, HTML_LANG } from "@/lib/i18n";
 import { mayEditApplication, mayListProducts } from "@/lib/seller-status";
-import { subscriptionState } from "@/lib/subscription";
 import { requireMember, SELLER_HOME_PATH } from "@/server/authz";
 import { getSellerContact } from "@/server/contact-access";
 import { db } from "@/server/db";
@@ -16,10 +15,8 @@ import { countRecentInquiries } from "@/server/inquiries";
 import { getLocale, getMessages } from "@/server/locale";
 import { listMyProducts } from "@/server/products";
 import { getMySeller } from "@/server/sellers";
-import { indiaToday } from "@/server/visibility";
 import { isLive, MyProductList, SuspendedListing } from "../products/product-list";
 import { SellerNav } from "../seller-nav";
-import { SubscriptionStatus } from "../subscription-status";
 import { ProfileForm } from "./profile-form";
 import { SendForApproval } from "./send-for-approval";
 
@@ -50,7 +47,6 @@ export default async function SellerDashboardPage() {
   const [locale, t] = [await getLocale(), await getMessages()];
   const s = t.sellerArea;
   const reason = (seller?.status === "REJECTED" || seller?.status === "SUSPENDED") && seller.statusChanges[0]?.reason;
-  const subscriptionActive = !!seller?.paidUntil && seller.paidUntil >= indiaToday();
 
   const now = new Date();
   const hour = Number(new Intl.DateTimeFormat("en-IN", { hour: "numeric", hourCycle: "h23", timeZone: IST }).format(now));
@@ -111,30 +107,17 @@ export default async function SellerDashboardPage() {
       </section>
 
       {approved ? (
-        <>
-          <section aria-labelledby="glance-heading" className="flex flex-col gap-4">
-            <h2 id="glance-heading" className="text-lg font-semibold">
-              {s.atAGlance}
-            </h2>
-            <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-              <StatCard href="/seller/products" label={s.statProducts} value={products.length} highlight />
-              <StatCard href="/seller/products" label={s.statLive} value={products.filter((p) => isLive(p, subscriptionActive)).length} />
-              <StatCard href="/seller/inquiries" label={s.statInquiriesWeek} value={inquiriesThisWeek} />
-              <StatCard href="/seller/inquiries" label={s.statInquiriesAll} value={inquiriesAll} />
-            </ul>
-          </section>
-          <section aria-labelledby="subscription-heading" className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="subscription-heading" className="font-semibold">
-                {s.subscription}
-              </h2>
-              <Link href="/seller/subscription" className="py-1 text-sm font-medium text-primary underline">
-                {s.subscriptionDetails}
-              </Link>
-            </div>
-            <SubscriptionStatus state={subscriptionState(seller.paidUntil, indiaToday())} paidUntil={seller.paidUntil} />
-          </section>
-        </>
+        <section aria-labelledby="glance-heading" className="flex flex-col gap-4">
+          <h2 id="glance-heading" className="text-lg font-semibold">
+            {s.atAGlance}
+          </h2>
+          <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <StatCard href="/seller/products" label={s.statProducts} value={products.length} highlight />
+            <StatCard href="/seller/products" label={s.statLive} value={products.filter(isLive).length} />
+            <StatCard href="/seller/inquiries" label={s.statInquiriesWeek} value={inquiriesThisWeek} />
+            <StatCard href="/seller/inquiries" label={s.statInquiriesAll} value={inquiriesAll} />
+          </ul>
+        </section>
       ) : (
         <section aria-labelledby="steps-heading" className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
@@ -175,7 +158,7 @@ export default async function SellerDashboardPage() {
             <p className="text-muted-foreground">{s.listingHow}</p>
           </div>
         ) : (
-          <MyProductList products={products.slice(0, SHOWN_PRODUCTS)} subscriptionActive={subscriptionActive} awaitingLabel={approved ? undefined : seller?.status === "DRAFT" ? t.sellerStatuses.DRAFT : s.awaitingBadge} t={t} />
+          <MyProductList products={products.slice(0, SHOWN_PRODUCTS)} awaitingLabel={approved ? undefined : seller?.status === "DRAFT" ? t.sellerStatuses.DRAFT : s.awaitingBadge} t={t} />
         )}
         {listing && (
           <Link href="/seller/products" className="w-fit py-1 text-sm font-medium text-primary underline">

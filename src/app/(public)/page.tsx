@@ -2,16 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CallArt, DealArt, Rangoli, SealArt } from "@/components/festive";
 import { pageMetadata } from "@/lib/seo";
-import { CountUp } from "@/components/motion-text";
 import { RotatingWord } from "@/components/rotating-word";
 import { SearchForm } from "@/components/search-form";
 import { StartAtTop } from "@/components/start-at-top";
 import { Button } from "@/components/ui/button";
-import { feeOn, rupees } from "@/lib/fee";
-import { fill, formatLongDate, HTML_LANG, industryName } from "@/lib/i18n";
+import { fill, HTML_LANG, industryName } from "@/lib/i18n";
 import { listActiveIndustries } from "@/server/industries";
 import { getLocale, getMessages } from "@/server/locale";
-import { indiaToday } from "@/server/visibility";
 
 export const metadata: Metadata = pageMetadata({
   title: { absolute: "Harsol27 · Harsol Sattavis Jain community B2B marketplace" },
@@ -43,7 +40,6 @@ export default async function HomePage() {
   const industries = (await listActiveIndustries())
     .map((industry) => ({ id: industry.id, slug: industry.slug, name: industryName(t, industry.name) }))
     .sort((a, b) => a.name.localeCompare(b.name, HTML_LANG[locale]));
-  const fee = feeOn(indiaToday().toISOString().slice(0, 10));
 
   return (
     <>
@@ -165,16 +161,8 @@ export default async function HomePage() {
       {/* The offer as a ticket, perforated down the middle. */}
       <section aria-labelledby="offer-heading" className="mx-auto max-w-4xl px-4 pb-28 sm:px-6">
         <div data-reveal className="ticket grid bg-card shadow-xl shadow-primary/10 sm:grid-cols-[auto_1fr]">
-          <div className="flex flex-col items-center justify-center gap-1 bg-primary px-10 py-8 text-primary-foreground">
-            <p className="font-display text-7xl">
-              ₹<CountUp value={fee.amount} />
-            </p>
-            {fee.offerLastDay && (
-              <s className="text-lg opacity-80">
-                <span className="sr-only">{c.offer.usually}</span>
-                {rupees(fee.regular)}
-              </s>
-            )}
+          <div className="flex items-center justify-center bg-primary px-10 py-8 text-primary-foreground">
+            <p className="font-display text-7xl">{c.offer.free}</p>
           </div>
           <div className="ticket-body flex flex-col justify-center gap-2 px-8 py-8">
             <p className="font-semibold text-primary">
@@ -186,10 +174,9 @@ export default async function HomePage() {
               {c.offer.label}
             </p>
             <h2 id="offer-heading" className="font-display text-3xl tracking-tight sm:text-4xl">
-              {fill(c.offer.months, { months: fee.months })}
+              {c.offer.title}
             </h2>
-            {fee.offerLastDay && <p className="font-medium">{fill(c.offer.till, { date: formatLongDate(fee.offerLastDay, locale) })}</p>}
-            <p className="text-sm text-muted-foreground">{c.offer.pay}</p>
+            <p className="text-sm text-muted-foreground">{c.offer.body}</p>
           </div>
         </div>
       </section>

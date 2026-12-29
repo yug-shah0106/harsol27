@@ -298,7 +298,7 @@ export async function getProductForStaff(id: string) {
     include: {
       photos: { orderBy: { sortOrder: "asc" } },
       industry: { select: { name: true } },
-      seller: { select: { id: true, companyName: true, status: true, paidUntil: true } },
+      seller: { select: { id: true, companyName: true, status: true } },
       _count: { select: { inquiries: true } },
     },
   });

@@ -9,7 +9,6 @@ import { requireStaff } from "@/server/authz";
 import { db } from "@/server/db";
 import { countRecentInquiries } from "@/server/inquiries";
 import { indiaDay, leadOverview, leadsStamp } from "@/server/leads";
-import { countSubscriptionViews } from "@/server/subscriptions";
 import { categoryLabel } from "./leads/format";
 import { LiveLeads } from "./live-leads";
 
@@ -24,12 +23,11 @@ export default async function AdminHomePage() {
   // Layouts don't re-run on every navigation, so each page checks access itself.
   const staff = await requireStaff();
   const now = new Date();
-  const [stamp, leads, pendingSellers, inquiriesThisWeek, subscriptions] = await Promise.all([
+  const [stamp, leads, pendingSellers, inquiriesThisWeek] = await Promise.all([
     leadsStamp(),
     leadOverview(now),
     db().seller.count({ where: { status: "PENDING" } }),
     countRecentInquiries(7),
-    countSubscriptionViews(),
   ]);
 
   const hour = Number(new Intl.DateTimeFormat("en-IN", { hour: "numeric", hourCycle: "h23", timeZone: IST }).format(now));
@@ -155,16 +153,14 @@ export default async function AdminHomePage() {
         <Breakdown title="By category" rows={leads.categories.map((c) => ({ label: categoryLabel(c.value), count: c.count }))} empty="No registrations yet." />
       </div>
 
-      {/* The marketplace: sellers, inquiries and their subscriptions. */}
+      {/* The marketplace: sellers and inquiries. */}
       <section aria-labelledby="marketplace-heading" className="flex flex-col gap-3">
         <h2 id="marketplace-heading" className="text-lg font-semibold">
           Marketplace
         </h2>
-        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-3">
           <StatCard small href="/admin/sellers?status=PENDING" label="Seller applications to review" value={pendingSellers} />
           <StatCard small href="/admin/inquiries" label="Inquiries in the last 7 days" value={inquiriesThisWeek} />
-          <StatCard small href="/admin/subscriptions?view=expiring" label="Subscriptions expiring in 30 days" value={subscriptions.expiring} />
-          <StatCard small href="/admin/subscriptions?view=unpaid" label="Approved sellers with no payment yet" value={subscriptions.unpaid} />
         </ul>
       </section>
     </div>

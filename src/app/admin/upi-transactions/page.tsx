@@ -21,7 +21,7 @@ export default async function UpiTransactionsPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">UPI transactions</h1>
-          <p className="mt-1 text-muted-foreground">The IDs sellers enter on the registration form, newest first. The download always has all of them.</p>
+          <p className="mt-1 text-muted-foreground">The IDs sellers entered while registering had a fee, newest first. The download always has all of them.</p>
         </div>
         {/* A plain link: the route sends a file, not a page. */}
         <Button asChild>
@@ -32,7 +32,7 @@ export default async function UpiTransactionsPage() {
       </div>
 
       <p aria-live="polite" className="text-sm text-muted-foreground">
-        {transactions.length === 0 ? "No UPI transaction IDs yet." : `${transactions.length} ${transactions.length === 1 ? "transaction" : "transactions"}`}
+        {transactions.length === 0 ? "No UPI transaction IDs." : `${transactions.length} ${transactions.length === 1 ? "transaction" : "transactions"}`}
       </p>
 
       {transactions.length > 0 && (

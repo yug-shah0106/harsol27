@@ -34,9 +34,9 @@ export async function getOpsStatus(now = new Date()): Promise<OpsStatus> {
   const attention: string[] = [];
 
   const worker = await db().serviceHeartbeat.findUnique({ where: { name: "worker" } });
-  if (!worker) urgent.push("The background worker has never checked in: emails, photos and reminders are not being processed.");
+  if (!worker) urgent.push("The background worker has never checked in: emails and photos are not being processed.");
   else if (now.getTime() - worker.beatAt.getTime() > WORKER_STALE_MS) {
-    urgent.push(`The background worker last checked in ${ago(worker.beatAt, now)}: emails, photos and reminders are waiting.`);
+    urgent.push(`The background worker last checked in ${ago(worker.beatAt, now)}: emails and photos are waiting.`);
   }
 
   const [lastGood, lastRun] = await Promise.all([

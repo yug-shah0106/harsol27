@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 import { Rangoli } from "@/components/festive";
-import { feeOn } from "@/lib/fee";
 import { HTML_LANG, industryName } from "@/lib/i18n";
 import { NATIVE_PLACES } from "@/lib/lead-schema";
 import { pageMetadata } from "@/lib/seo";
 import { listActiveIndustries } from "@/server/industries";
 import { getLocale, getMessages } from "@/server/locale";
-import { indiaToday } from "@/server/visibility";
 import { LeadForm } from "./lead-form";
 
 export const metadata: Metadata = pageMetadata({
@@ -48,7 +46,7 @@ export default async function SellerRegistrationPage() {
         </p>
       </div>
       <div className="rounded-2xl border border-border bg-card p-5 shadow-xl shadow-primary/10 sm:p-8">
-        <LeadForm industries={industries} fee={feeOn(indiaToday().toISOString().slice(0, 10))} />
+        <LeadForm industries={industries} />
       </div>
     </div>
     </div>

@@ -6,9 +6,9 @@ import { signInAs, STAFF } from "./staff";
 // Who can open what. Every protected page is tried as every kind of user; each must land exactly
 // where expected (the page itself, a sign-in page, or "not found"). The server decides, not the menu.
 
-const MEMBER_PAGES = ["/account", "/account/inquiries", "/seller/dashboard", "/seller/companyverification", "/seller/products", "/seller/products/new", "/seller/inquiries", "/seller/subscription"];
-// Product listing is open from the start (client, 2026-10-30); these need an approved seller.
-const SELLER_ONLY = ["/seller/inquiries", "/seller/subscription"];
+const MEMBER_PAGES = ["/account", "/account/inquiries", "/seller/dashboard", "/seller/companyverification", "/seller/products", "/seller/products/new", "/seller/inquiries"];
+// Product listing is open from the start (client, 2026-10-30); this needs an approved seller.
+const SELLER_ONLY = ["/seller/inquiries"];
 const ADMIN_PAGES = ["/admin", "/admin/leads", "/admin/sellers", "/admin/products", "/admin/inquiries", "/admin/industries", "/admin/subscriptions"];
 test.setTimeout(90_000); // each test opens every private page, several times over
 
@@ -47,6 +47,7 @@ test("buyers and sellers reach their own pages only", async ({ browser }) => {
   // The old addresses still work.
   expect((await land(buyer.page, "/seller")).at).toBe("/seller/dashboard");
   expect((await land(buyer.page, "/seller/apply")).at).toBe("/seller/companyverification");
+  expect((await land(buyer.page, "/seller/subscription")).at).toBe("/seller/dashboard");
   for (const path of ADMIN_PAGES) expect((await land(buyer.page, path)).at, path).toBe("/staff/sign-in");
 
   // An approved seller: every seller page, but never another seller's product, and no admin.

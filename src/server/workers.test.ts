@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { getBoss } from "./jobs";
 import { env } from "./env";
-import { createPaymentUpload, submitLead } from "./leads";
+import { submitLead } from "./leads";
 import { createLeadLogin, resetMemberPassword } from "./member-logins";
 import { registerWorkers } from "./workers";
 
@@ -24,7 +24,7 @@ afterAll(async () => {
 
 describe("email pipeline: form → queue → worker → Resend", () => {
   it("delivers the confirmation and the team alert for a submitted lead", async () => {
-    // Email stubbed: nothing leaves the test. Other requests (the screenshot upload to local storage) go through.
+    // Email stubbed: nothing leaves the test.
     const sent: { to: unknown; subject: string; key: string | null }[] = [];
     const texts = new Map<string, string>(); // by idempotency key
     const realFetch = globalThis.fetch;
@@ -41,6 +41,9 @@ describe("email pipeline: form → queue → worker → Resend", () => {
     );
 
     const boss = await getBoss();
+    // A schedule left in the database by a version that still had subscriptions.
+    await boss.createQueue("subscription-reminders");
+    await boss.schedule("subscription-reminders", "0 9 * * *");
     await registerWorkers(boss, {
       email: { apiKey: "re_test", from: "Harsol27 <test@example.test>" },
       teamAlertEmails: ["team@example.test"],
@@ -48,13 +51,10 @@ describe("email pipeline: form → queue → worker → Resend", () => {
       authSecret: env().BETTER_AUTH_SECRET,
     });
 
-    // The payment screenshot, uploaded the way the browser does it.
-    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
-    const ticket = await createPaymentUpload({ fileName: "paid.png", contentType: "image/png", sizeBytes: png.length }, new Headers({ "x-forwarded-for": "198.51.100.9" }));
-    expect((await fetch(ticket.uploadUrl, { method: "PUT", body: png, headers: { "Content-Type": "image/png" } })).ok).toBe(true);
+    expect((await boss.getSchedules()).map((s) => s.name)).not.toContain("subscription-reminders");
 
     const form = new FormData();
-    for (const [k, v] of Object.entries({ firstName: "Worker", fatherName: "Father", lastName: "Test", nativePlace: "Harsol", address: "1 Relief Road", city: "Ahmedabad", state: "Gujarat", pincode: "380001", phone: "9876543210", email, businessCategory: "RETAIL", industryIds: industryId, upiTransactionId: "412345678901", paymentProof: ticket.key })) form.set(k, v);
+    for (const [k, v] of Object.entries({ firstName: "Worker", fatherName: "Father", lastName: "Test", nativePlace: "Harsol", address: "1 Relief Road", city: "Ahmedabad", state: "Gujarat", pincode: "380001", phone: "9876543210", email, businessCategory: "RETAIL", industryIds: industryId })) form.set(k, v);
     await submitLead(form, new Headers({ "x-forwarded-for": "198.51.100.9" }));
     const lead = await db().lead.findFirstOrThrow({ where: { email } });
 

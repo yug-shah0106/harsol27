@@ -14,7 +14,7 @@ import { listAllIndustries } from "@/server/industries";
 import { leadListParamsSchema, leadsStamp, listLeads, type LeadListParams } from "@/server/leads";
 import { LiveLeads } from "../live-leads";
 import { LeadDecision } from "./decision";
-import { categoryLabel, formatIst, subscriptionEnds } from "./format";
+import { categoryLabel, formatIst } from "./format";
 
 export const metadata: Metadata = { title: "Leads" };
 
@@ -126,7 +126,6 @@ export default async function LeadsPage({ searchParams }: PageProps<"/admin/lead
                 <TableHead scope="col">Category</TableHead>
                 <TableHead scope="col">Status</TableHead>
                 <TableHead scope="col">Approval</TableHead>
-                <TableHead scope="col">Subscription</TableHead>
                 <TableHead scope="col">Received (IST)</TableHead>
               </TableRow>
             </TableHeader>
@@ -150,13 +149,6 @@ export default async function LeadsPage({ searchParams }: PageProps<"/admin/lead
                   </TableCell>
                   <TableCell>
                     <LeadDecision lead={lead} canDecide={canWrite(staff)} />
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    {subscriptionEnds(lead) ? (
-                      `Till ${subscriptionEnds(lead)}`
-                    ) : (
-                      <span className="text-muted-foreground">{lead.payment === "PENDING" && lead.decision !== "REJECTED" && lead.tenureMonths ? "Payment to check" : "None"}</span>
-                    )}
                   </TableCell>
                   <TableCell className="whitespace-pre-line">{formatIst(lead.createdAt).replace(", ", "\n")}</TableCell>
                 </TableRow>

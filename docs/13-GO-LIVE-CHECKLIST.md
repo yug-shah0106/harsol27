@@ -39,7 +39,7 @@ and backup-failure alarms.
 | 7 | **Email domain verified in Resend** (SPF, DKIM, DMARC records in DNS), and `EMAIL_FROM` set to an address on it (e.g. `Harsol27 <noreply@harsol27.com>`) | Without it, every email goes to spam or is not delivered, including password-reset links (staff who forget their password would be stuck) | (automatic) "emails come from our own domain", "email domain is verified" |
 | 8 | **Legal review** of `/terms` and `/privacy`, then remove the "Draft" notices | Required before collecting real personal data | (automatic) "has been legally reviewed" |
 | 9 | **A privacy contact address** for the privacy page | People must be able to ask about their data | Read the privacy page |
-| 10 | **How sellers pay and renew**: the price is decided (₹1,000 for 15 months, ₹500 till 31 December 2026, extended from 24 November; `src/lib/fee.ts`). The client's UPI QR code is in (`public/payment-qr.svg` and `.png`, read from their printed PNB code: pays SHREE HARSOL SATTAVIS JAIN YUVAK TRUST, 9152000352m@pnb). Still needed: the renewal payment details | Renewal reminders currently say "reply to this email" | The QR on /Seller-Registration (Seller registration) scans to the client's account (make one small test payment before launch) |
+| 10 | **Registering and selling are free** (client, 2026-12-29: no fee, QR code or renewals). Still needed: what the team tells sellers who already paid, and whether they are refunded | The Terms do not cover refunds of the earlier fee | The home page ticket says "Free", and an approved seller's products show without any payment |
 | 11 | **Rotate the secrets shared in chat** (the Neon database password and the Resend key) | Anything pasted into a chat must be treated as exposed | The old values no longer work |
 | 12 | **An uptime monitor account** (UptimeRobot, Better Stack or similar) on `/api/health/full` | Someone hears about an outage before users do | Stop the worker for 5 minutes: an alert arrives |
 | 13 | **Someone reads the team inbox** (`harsol27helpdesk@gmail.com`) every day | Leads, seller applications and the daily health email go there | — |
@@ -53,7 +53,7 @@ and backup-failure alarms.
 | 16 | Create the staff accounts (Admin and Viewer) for the team | (automatic) "an Admin staff account exists" |
 | 17 | One manual accessibility pass, keyboard and screen reader, over the main journeys | A written note of what was checked |
 | 18 | Practise a restore on a spare server | The restored site opens and shows the data |
-| 19 | Smoke test on the real domain, once per role:<br>1. sign in by SMS<br>2. apply as a seller, then approve the application<br>3. record a payment<br>4. add a product with photos<br>5. send an inquiry and receive the email<br>6. a staff member sees it | Each step works on the live site |
+| 19 | Smoke test on the real domain, once per role:<br>1. sign in by SMS<br>2. apply as a seller, then approve the application<br>3. add a product with photos<br>4. send an inquiry and receive the email<br>5. a staff member sees it | Each step works on the live site |
 | 20 | The go-live check shows **0 blocking** | (automatic) |
 
 ## Launch day

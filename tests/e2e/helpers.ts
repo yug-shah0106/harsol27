@@ -1,6 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { PNG_FILE } from "./member";
 import { uniqueIp } from "./staff";
 
 /** A suffix for test names that stays unique even when copies of a test run in parallel. */
@@ -49,7 +48,7 @@ export async function choose(page: Page, label: string, option: string) {
   await expect(page.getByRole("combobox", { name: label, exact: true })).toHaveText(option);
 }
 
-export async function fillLeadForm(page: Page, values: { name: string; phone: string; email: string; category: string; industry: string; upiTransactionId?: string }) {
+export async function fillLeadForm(page: Page, values: { name: string; phone: string; email: string; category: string; industry: string }) {
   await page.getByLabel("First name").fill(values.name);
   await page.getByLabel("Middle name").fill("Ramesh");
   await page.getByLabel("Last name").fill("Patel");
@@ -59,8 +58,6 @@ export async function fillLeadForm(page: Page, values: { name: string; phone: st
   await page.getByLabel("Email").fill(values.email);
   await choose(page, "Category", values.category);
   await choose(page, "Industry", values.industry);
-  await page.getByLabel("UPI transaction ID").fill(values.upiTransactionId ?? "412345678901");
-  await addPaymentScreenshot(page);
 }
 
 /** The lead form's address, in its parts. */
@@ -69,10 +66,4 @@ export async function fillAddress(page: Page, city = "Talod") {
   await page.getByLabel("City").fill(city);
   await choose(page, "State", "Gujarat");
   await page.getByLabel("Pincode").fill("383 215");
-}
-
-/** Adds a tiny real PNG as the payment screenshot, and waits until it has reached storage. */
-export async function addPaymentScreenshot(page: Page) {
-  await page.getByLabel("Payment screenshot").setInputFiles(PNG_FILE("payment.png"));
-  await expect(page.getByText("Uploaded: payment.png")).toBeVisible();
 }

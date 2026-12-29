@@ -26,7 +26,7 @@ export async function makeIndustry(isActive = true) {
   return db().industry.create({ data: { name: `Industry ${id}`, nameKey: `industry ${id}`, slug: `industry-${id}`, sortOrder: 10_000, isActive } });
 }
 
-/** An approved seller, paid up for 30 days unless told otherwise. */
+/** An approved seller. Selling is free, so by default nothing was ever paid. */
 export async function makeSeller(options: { status?: "DRAFT" | "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED"; paidUntil?: Date | null; owner?: Member } = {}) {
   const owner = options.owner ?? (await makeMember());
   const id = uid();
@@ -42,7 +42,7 @@ export async function makeSeller(options: { status?: "DRAFT" | "PENDING" | "APPR
       contactPhone: "+919825011111",
       contactEmail: `seller-${id}@example.test`,
       status: options.status ?? "APPROVED",
-      paidUntil: options.paidUntil === undefined ? daysFromToday(30) : options.paidUntil,
+      paidUntil: options.paidUntil,
     },
   });
   return { seller, owner };

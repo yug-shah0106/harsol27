@@ -25,7 +25,7 @@ test("home: the festival page with the search, every industry and the seller off
   await expect(page.getByRole("search")).toBeVisible();
   await expect(page.getByRole("link", { name: "Browse by industry" })).toHaveAttribute("href", "/industries");
   await expect(page.getByRole("link", { name: "Food Products" })).toHaveAttribute("href", "/industries/food-products");
-  await expect(page.getByRole("heading", { name: /months on Harsol27/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No fee to sell on Harsol27" })).toBeVisible();
   await page.waitForFunction(() => document.documentElement.classList.contains("lenis")); // motion has loaded
   expect(await scriptKb(page)).toBeLessThan(BUDGET_KB.pageScripts + BUDGET_KB.motion);
   await expectAccessible(page);

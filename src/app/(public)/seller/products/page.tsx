@@ -7,7 +7,6 @@ import { requireMember } from "@/server/authz";
 import { getMessages } from "@/server/locale";
 import { listMyProducts } from "@/server/products";
 import { getMySeller } from "@/server/sellers";
-import { indiaToday } from "@/server/visibility";
 import { SellerNav } from "../seller-nav";
 import { MyProductList, ReviewTogether, SuspendedListing } from "./product-list";
 
@@ -33,7 +32,6 @@ export default async function MyProductsPage() {
 
   const approved = seller?.status === "APPROVED";
   const products = seller ? await listMyProducts(seller.id) : [];
-  const subscriptionActive = !!seller?.paidUntil && seller.paidUntil >= indiaToday();
   const detailsSaved = !!seller?.detailsSavedAt;
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-10 sm:px-6">
@@ -47,20 +45,11 @@ export default async function MyProductsPage() {
         </Button>
       </div>
       <p className="text-muted-foreground">{s.listingHow}</p>
-      {!approved ? (
-        <ReviewTogether t={t} detailsSaved={detailsSaved} ready={detailsSaved && products.length > 0 && mayEditApplication(seller!.status)} />
-      ) : (
-        !subscriptionActive && (
-          <p className="rounded-lg border border-border bg-secondary p-3 text-sm">
-            <strong>{s.notVisible}</strong>
-            {s.notVisibleAfter}
-          </p>
-        )
-      )}
+      {!approved && <ReviewTogether t={t} detailsSaved={detailsSaved} ready={detailsSaved && products.length > 0 && mayEditApplication(seller!.status)} />}
       {products.length === 0 ? (
         <p className="text-muted-foreground">{s.noProducts}</p>
       ) : (
-        <MyProductList products={products} subscriptionActive={subscriptionActive} awaitingLabel={approved ? undefined : seller?.status === "DRAFT" ? t.sellerStatuses.DRAFT : s.awaitingBadge} t={t} />
+        <MyProductList products={products} awaitingLabel={approved ? undefined : seller?.status === "DRAFT" ? t.sellerStatuses.DRAFT : s.awaitingBadge} t={t} />
       )}
     </div>
   );

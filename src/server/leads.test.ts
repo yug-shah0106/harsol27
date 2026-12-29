@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { UserFacingError } from "./errors";
 import { getBoss, QUEUES } from "./jobs";
-import { changeLeadStatus, countPerIndiaDay, createPaymentUpload, decideLead, indiaDay, LEAD_IP_RULE, leadListParamsSchema, listLeads, listPaidLeads, submitLead, updateLeadSubscription } from "./leads";
+import { changeLeadStatus, countPerIndiaDay, decideLead, indiaDay, LEAD_IP_RULE, leadListParamsSchema, listLeads, listPaidLeads, submitLead } from "./leads";
 import { createLeadLogin, generatePassword } from "./member-logins";
 import { verifyPassword } from "./password";
 import type { StaffUser } from "./staff-policy";
@@ -15,18 +15,8 @@ let admin: StaffUser;
 const headersFor = (ip: string) => new Headers({ "x-forwarded-for": ip, "user-agent": "vitest" });
 const uniqueIp = () => `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
 
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
-
-/** The browser's two steps: ask for an upload URL, then PUT the screenshot straight to storage. */
-async function paymentUpload(bytes: Uint8Array = PNG, contentType = "image/png"): Promise<string> {
-  const { key, uploadUrl } = await createPaymentUpload({ fileName: "paid.png", contentType, sizeBytes: bytes.length }, headersFor(uniqueIp()));
-  const response = await fetch(uploadUrl, { method: "PUT", body: Buffer.from(bytes), headers: { "Content-Type": contentType } });
-  expect(response.ok).toBe(true);
-  return key;
-}
-
-/** A complete form, with a fresh payment screenshot unless one is given. */
-async function form(overrides: Record<string, string | string[]> = {}) {
+/** A complete form. */
+function form(overrides: Record<string, string | string[]> = {}) {
   const fd = new FormData();
   const values = {
     firstName: "Asha",
@@ -41,8 +31,6 @@ async function form(overrides: Record<string, string | string[]> = {}) {
     email: `Asha.${run}@Example.com`,
     businessCategory: "MANUFACTURING",
     industryIds: [industryId],
-    upiTransactionId: "4123 4567 8901",
-    paymentProof: "paymentProof" in overrides ? "" : await paymentUpload(),
     ...overrides,
   };
   for (const [k, v] of Object.entries(values)) for (const one of [v].flat()) fd.append(k, one);
@@ -74,13 +62,13 @@ afterAll(async () => {
 describe("submitLead", () => {
   it("saves a normalised lead and queues both emails in the same transaction", async () => {
     const email = `asha.${run}@example.com`;
-    await submitLead(await form(), headersFor("203.0.113.7"));
+    await submitLead(form(), headersFor("203.0.113.7"));
     const lead = await db().lead.findFirstOrThrow({ where: { email } });
     expect(lead).toMatchObject({ phone: "+919876543210", status: "NEW", sourceIp: "203.0.113.7", userAgent: "vitest" });
     // The name in its parts, and whole (as staff see it); the address in its parts.
     expect(lead).toMatchObject({ firstName: "Asha", fatherName: "Ramesh", lastName: "Patel", fullName: "Asha Ramesh Patel" });
     expect(lead).toMatchObject({ address: "12 Station Road", city: "Talod", state: "Gujarat", pincode: "383215" });
-    expect(lead.tenureMonths).toBe(15); // the subscription the fee bought (lib/fee.ts), from today
+    expect(lead).toMatchObject({ tenureMonths: null, paymentProofKey: null, upiTransactionId: null }); // registering is free
 
     const jobs = await db().$queryRaw<{ name: string }[]>`
       SELECT name FROM pgboss.job WHERE data->>'leadId' = ${lead.id} ORDER BY name`;
@@ -89,59 +77,45 @@ describe("submitLead", () => {
 
   it("saves a registration whatever extra fields the browser's autofill adds (the old honeypot dropped them)", async () => {
     const email = `autofill.${run}@example.com`;
-    await submitLead(await form({ email, company_website: "Patel Traders" }), headersFor(uniqueIp()));
+    await submitLead(form({ email, company_website: "Patel Traders" }), headersFor(uniqueIp()));
     expect(await db().lead.count({ where: { email } })).toBe(1);
   });
 
   it("re-validates every field on the server", async () => {
-    await expectFieldError(submitLead(await form({ email: "nope" }), headersFor(uniqueIp())), "email");
-    await expectFieldError(submitLead(await form({ phone: "12345" }), headersFor(uniqueIp())), "phone");
-    await expectFieldError(submitLead(await form({ businessCategory: "FARMING" }), headersFor(uniqueIp())), "businessCategory");
+    await expectFieldError(submitLead(form({ email: "nope" }), headersFor(uniqueIp())), "email");
+    await expectFieldError(submitLead(form({ phone: "12345" }), headersFor(uniqueIp())), "phone");
+    await expectFieldError(submitLead(form({ businessCategory: "FARMING" }), headersFor(uniqueIp())), "businessCategory");
   });
 
   it("saves 'Other' as the visitor's own words, with no listed industry", async () => {
     const email = `other.${run}@example.com`;
-    await submitLead(await form({ email, industryIds: ["other"], industryOther: "  Solar panels " }), headersFor(uniqueIp()));
+    await submitLead(form({ email, industryIds: ["other"], industryOther: "  Solar panels " }), headersFor(uniqueIp()));
     const lead = await db().lead.findFirstOrThrow({ where: { email }, include: { industries: true } });
     expect(lead).toMatchObject({ industries: [], industryOther: "Solar panels" });
-    await expectFieldError(submitLead(await form({ email: `other2.${run}@example.com`, industryIds: ["other"] }), headersFor(uniqueIp())), "industryOther");
+    await expectFieldError(submitLead(form({ email: `other2.${run}@example.com`, industryIds: ["other"] }), headersFor(uniqueIp())), "industryOther");
   });
 
   it("saves the one chosen industry, plus the optional links, and refuses a second industry", async () => {
     const email = `one.${run}@example.com`;
-    await submitLead(await form({ email, industryIds: [industryId], website: "shah.example", instagram: "@shah", mapsLink: "" }), headersFor(uniqueIp()));
+    await submitLead(form({ email, industryIds: [industryId], website: "shah.example", instagram: "@shah", mapsLink: "" }), headersFor(uniqueIp()));
     const lead = await db().lead.findFirstOrThrow({ where: { email }, include: { industries: { select: { id: true } } } });
     expect(lead.industries.map((i) => i.id)).toEqual([industryId]);
     expect(lead).toMatchObject({ website: "https://shah.example/", instagram: "shah", mapsLink: null, industryOther: null });
 
     // Its own second industry: CI's database holds only the one the tests create.
     const second = (await db().industry.create({ data: { name: `Second ${run}`, nameKey: `second ${run}`, slug: `second-${run}`, sortOrder: 999 } })).id;
-    await expectFieldError(submitLead(await form({ email: `two.${run}@example.com`, industryIds: [industryId, second] }), headersFor(uniqueIp())), "industryIds");
-  });
-
-  it("needs a real, unused payment screenshot", async () => {
-    const email = `pay.${run}@example.com`;
-    await expectFieldError(submitLead(await form({ email, paymentProof: "" }), headersFor(uniqueIp())), "paymentProof");
-    await expectFieldError(submitLead(await form({ email, paymentProof: `lead-payments/${crypto.randomUUID()}.png` }), headersFor(uniqueIp())), "paymentProof");
-    const renamed = await paymentUpload(new TextEncoder().encode("MZ fake executable"), "image/png");
-    await expectFieldError(submitLead(await form({ email, paymentProof: renamed }), headersFor(uniqueIp())), "paymentProof");
-
-    const paid = await paymentUpload();
-    await submitLead(await form({ email, paymentProof: paid }), headersFor(uniqueIp()));
-    expect(await db().lead.findFirstOrThrow({ where: { email } })).toMatchObject({ paymentProofKey: paid, paymentProofName: "paid.png", upiTransactionId: "412345678901" });
-    // One screenshot backs one lead only.
-    await expectFieldError(submitLead(await form({ email: `pay2.${run}@example.com`, paymentProof: paid }), headersFor(uniqueIp())), "paymentProof");
+    await expectFieldError(submitLead(form({ email: `two.${run}@example.com`, industryIds: [industryId, second] }), headersFor(uniqueIp())), "industryIds");
   });
 
   it("rejects an industry that is inactive or does not exist", async () => {
-    await expectFieldError(submitLead(await form({ industryIds: [inactiveIndustryId] }), headersFor(uniqueIp())), "industryIds");
-    await expectFieldError(submitLead(await form({ industryIds: [industryId, crypto.randomUUID()] }), headersFor(uniqueIp())), "industryIds");
+    await expectFieldError(submitLead(form({ industryIds: [inactiveIndustryId] }), headersFor(uniqueIp())), "industryIds");
+    await expectFieldError(submitLead(form({ industryIds: [industryId, crypto.randomUUID()] }), headersFor(uniqueIp())), "industryIds");
   });
 
   it("rate-limits submissions per IP", async () => {
     const ip = uniqueIp();
-    for (let i = 0; i < LEAD_IP_RULE.max; i++) await submitLead(await form({ email: `rl${i}.${run}@example.com` }), headersFor(ip));
-    await expect(submitLead(await form({ email: `rl-over.${run}@example.com` }), headersFor(ip))).rejects.toThrow(/Too many submissions/);
+    for (let i = 0; i < LEAD_IP_RULE.max; i++) await submitLead(form({ email: `rl${i}.${run}@example.com` }), headersFor(ip));
+    await expect(submitLead(form({ email: `rl-over.${run}@example.com` }), headersFor(ip))).rejects.toThrow(/Too many submissions/);
   });
 });
 
@@ -162,7 +136,7 @@ describe("the overview's days", () => {
 describe("decideLead", () => {
   it("approves a lead, lets the decision be changed later (back to pending too), and records each change", async () => {
     const email = `decide.${run}@example.com`;
-    await submitLead(await form({ email }), headersFor(uniqueIp()));
+    await submitLead(form({ email }), headersFor(uniqueIp()));
     const lead = await db().lead.findFirstOrThrow({ where: { email } });
     expect(lead.decision).toBe("PENDING");
 
@@ -184,33 +158,22 @@ describe("decideLead", () => {
     await expect(decideLead({ leadId: crypto.randomUUID(), decision: "APPROVED" }, admin)).rejects.toThrow(/no longer exists/);
   });
 
-  it("decides the payment separately, then the registration is listed under Subscriptions with the dates an admin set", async () => {
-    const email = `payment.${run}@example.com`;
-    await submitLead(await form({ email }), headersFor(uniqueIp()));
-    const lead = await db().lead.findFirstOrThrow({ where: { email } });
-    expect(lead.payment).toBe("PENDING");
-    expect((await listPaidLeads()).map((l) => l.id)).not.toContain(lead.id);
-
-    await decideLead({ leadId: lead.id, decision: "APPROVED", subject: "PAYMENT" }, admin);
-    const after = await db().lead.findUniqueOrThrow({ where: { id: lead.id } });
-    expect([after.payment, after.decision]).toEqual(["APPROVED", "PENDING"]); // the registration's approval is separate
-    const change = await db().leadDecisionChange.findFirstOrThrow({ where: { leadId: lead.id } });
-    expect([change.subject, change.fromDecision, change.toDecision]).toEqual(["PAYMENT", "PENDING", "APPROVED"]);
-    await expect(decideLead({ leadId: lead.id, decision: "APPROVED", subject: "PAYMENT" }, admin)).rejects.toThrow(/payment is already approved/);
-
-    await updateLeadSubscription({ leadId: lead.id, from: "2026-11-01", months: "12", until: "2027-10-31" }, admin);
-    const paid = (await listPaidLeads()).find((l) => l.id === lead.id);
-    expect(paid?.subscription).toEqual({ from: new Date("2026-11-01T00:00:00Z"), until: new Date("2027-10-31T00:00:00Z"), months: 12 });
-
-    await expectFieldError(updateLeadSubscription({ leadId: lead.id, from: "2026-11-01", months: "12", until: "2026-10-01" }, admin), "until");
-    await expectFieldError(updateLeadSubscription({ leadId: lead.id, from: "2026-11-01", months: "0", until: "2027-10-31" }, admin), "months");
+  it("still lists the registrations that paid while there was a fee, with the dates on record", async () => {
+    const paidEmail = `payment.${run}@example.com`;
+    await submitLead(form({ email: paidEmail }), headersFor(uniqueIp()));
+    const [subscriptionFrom, subscriptionUntil] = [new Date("2026-11-01T00:00:00Z"), new Date("2027-10-31T00:00:00Z")];
+    const lead = await db().lead.update({
+      where: { id: (await db().lead.findFirstOrThrow({ where: { email: paidEmail } })).id },
+      data: { payment: "APPROVED", tenureMonths: 12, subscriptionFrom, subscriptionUntil },
+    });
+    expect((await listPaidLeads()).find((l) => l.id === lead.id)?.subscription).toEqual({ from: subscriptionFrom, until: subscriptionUntil, months: 12 });
   });
 });
 
 describe("member logins", () => {
   it("are made by an admin for an approved registration, once, with a unique username and a password shown only then", async () => {
     const email = `login.${run}@example.com`;
-    await submitLead(await form({ email }), headersFor(uniqueIp()));
+    await submitLead(form({ email }), headersFor(uniqueIp()));
     const lead = await db().lead.findFirstOrThrow({ where: { email } });
     const username = `asha.${run}`;
 
@@ -231,7 +194,7 @@ describe("member logins", () => {
 
     // A second registration can't take the same username.
     const second = `login2.${run}@example.com`;
-    await submitLead(await form({ email: second }), headersFor(uniqueIp()));
+    await submitLead(form({ email: second }), headersFor(uniqueIp()));
     const other = await db().lead.findFirstOrThrow({ where: { email: second } });
     await decideLead({ leadId: other.id, decision: "APPROVED" }, admin);
     await expectFieldError(createLeadLogin({ leadId: other.id, username }, admin), "username");
@@ -241,7 +204,7 @@ describe("member logins", () => {
     const email = `own.${run}@example.com`;
     const username = `own.${run}`.slice(0, 30);
     const buyer = await db().user.create({ data: { name: "Asha Patel", email, mobile: "+919876543210", role: "MEMBER" } }); // buyers have no username
-    await submitLead(await form({ email }), headersFor(uniqueIp()));
+    await submitLead(form({ email }), headersFor(uniqueIp()));
     const lead = await db().lead.findFirstOrThrow({ where: { email } });
     await decideLead({ leadId: lead.id, decision: "APPROVED" }, admin);
 
@@ -254,7 +217,7 @@ describe("member logins", () => {
     // Same email, another mobile number: not linked.
     const email2 = `notmine.${run}@example.com`;
     await db().user.create({ data: { name: "Someone Else", email: email2, username: `nm.${run}`.slice(0, 30), mobile: "+919000000001", role: "MEMBER" } });
-    await submitLead(await form({ email: email2 }), headersFor(uniqueIp()));
+    await submitLead(form({ email: email2 }), headersFor(uniqueIp()));
     const lead2 = await db().lead.findFirstOrThrow({ where: { email: email2 } });
     await decideLead({ leadId: lead2.id, decision: "APPROVED" }, admin);
     await expect(createLeadLogin({ leadId: lead2.id, username: `x.${run}`.slice(0, 30) }, admin)).rejects.toThrow(/Another account already uses/);
@@ -262,7 +225,7 @@ describe("member logins", () => {
 
   it("works only while the registration is approved: rejecting switches it off and signs it out, approving turns it back on", async () => {
     const email = `switch.${run}@example.com`;
-    await submitLead(await form({ email }), headersFor(uniqueIp()));
+    await submitLead(form({ email }), headersFor(uniqueIp()));
     const lead = await db().lead.findFirstOrThrow({ where: { email } });
     await decideLead({ leadId: lead.id, decision: "APPROVED" }, admin);
     await createLeadLogin({ leadId: lead.id, username: `switch.${run}` }, admin);
@@ -305,7 +268,7 @@ describe("changeLeadStatus", () => {
 
   it("applies a duplicate change only once, even when both requests arrive together", async () => {
     const email = `race.${run}@example.com`;
-    await submitLead(await form({ email }), headersFor(uniqueIp()));
+    await submitLead(form({ email }), headersFor(uniqueIp()));
     const lead = await db().lead.findFirstOrThrow({ where: { email } });
     const results = await Promise.allSettled([
       changeLeadStatus({ leadId: lead.id, status: "CONTACTED" }, admin),

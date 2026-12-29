@@ -41,8 +41,7 @@ export default async function AdminProductPage({ params }: PageProps<"/admin/pro
           <Link href={`/admin/sellers/${product.seller.id}`} className="text-primary underline">
             {product.seller.companyName}
           </Link>{" "}
-          ({SELLER_STATUS_LABELS[product.seller.status]}
-          {product.seller.paidUntil ? `, paid until ${formatIst(product.seller.paidUntil).split(",")[0]}` : ", no subscription"}) · {product.industry.name} ·{" "}
+          ({SELLER_STATUS_LABELS[product.seller.status]}) · {product.industry.name} ·{" "}
           {product._count.inquiries} {product._count.inquiries === 1 ? "inquiry" : "inquiries"} ·{" "}
           <Link href={`/products/${product.slug}`} className="text-primary underline">
             Product page

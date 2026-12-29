@@ -9,8 +9,6 @@ import { Dropdown } from "@/components/ui/dropdown";
 import { Textarea } from "@/components/ui/textarea";
 import { LEAD_DECISION_LABELS, LEAD_STATUSES, LEAD_STATUS_LABELS } from "@/lib/lead-status";
 import { leadIndustryName, suggestUsername } from "@/lib/lead-schema";
-import { leadSubscription, registrationSubscription, toDateInput } from "@/lib/subscription";
-import { FEE } from "@/lib/fee";
 import { pickUtm } from "@/lib/utm";
 import { requireStaff, SELLER_SIGN_IN_PATH } from "@/server/authz";
 import { getLead } from "@/server/leads";
@@ -19,7 +17,6 @@ import { canWrite } from "@/server/staff-policy";
 import { changeLeadStatusAction } from "../actions";
 import { LeadDecision } from "../decision";
 import { LeadLogin } from "./login";
-import { SubscriptionForm } from "./subscription-form";
 import { categoryLabel, formatIst, subscriptionText } from "../format";
 import { baseEnv } from "@/server/env";
 
@@ -31,16 +28,20 @@ export default async function LeadPage({ params }: PageProps<"/admin/leads/[id]"
   if (!lead) notFound();
 
   const utm = lead.utm && typeof lead.utm === "object" ? pickUtm((key) => (lead.utm as Record<string, unknown>)[key]) : null;
-  // The subscription the form starts from: what is set, or else from the registration day for the fee's months.
-  const subscription = leadSubscription(lead) ?? registrationSubscription(lead.createdAt, FEE.months);
+  // Registering is free since 2026-12-29: only registrations from while there was a fee have a payment to show (read-only).
+  const paymentDetails: [string, React.ReactNode][] =
+    lead.paymentProofKey || lead.upiTransactionId || lead.tenureMonths
+      ? [
+          ["Payment", LEAD_DECISION_LABELS[lead.payment]],
+          ["Payment screenshot", lead.paymentProofKey ? <ExternalLink key="p" href={`/api/admin/leads/${lead.id}/payment-proof`} label="View the screenshot" /> : "Not added"],
+          ["UPI transaction ID", lead.upiTransactionId ?? "Not added"],
+          ["Subscription", subscriptionText(lead)],
+        ]
+      : [];
   // Laid out side by side (a grid of label-over-value cells); `wide` ones span the whole row.
   const details: [string, React.ReactNode, wide?: boolean][] = [
     ["Approval", <LeadDecision key="d" lead={lead} canDecide={canWrite(staff)} />],
-    // An admin checks the screenshot, then approves the payment: the subscription counts from then on.
-    ["Payment", <LeadDecision key="pay" lead={lead} subject="PAYMENT" canDecide={canWrite(staff)} />],
-    ["Payment screenshot", lead.paymentProofKey ? <ExternalLink key="p" href={`/api/admin/leads/${lead.id}/payment-proof`} label="View the screenshot" /> : "Not added"],
-    ["UPI transaction ID", lead.upiTransactionId ?? "Not added"],
-    ["Subscription", subscriptionText(lead)],
+    ...paymentDetails,
     ["WhatsApp number", <a key="p" href={`tel:${lead.phone}`} className="text-primary underline">{lead.phone}</a>],
     ["Email", <a key="e" href={`mailto:${lead.email}`} className="text-primary underline">{lead.email}</a>],
     ["Middle name", lead.fatherName ?? "Not given"],
@@ -81,19 +82,6 @@ export default async function LeadPage({ params }: PageProps<"/admin/leads/[id]"
           </div>
         ))}
       </dl>
-
-      {canWrite(staff) && (
-        <section aria-labelledby="subscription-heading" className="flex max-w-3xl flex-col gap-3">
-          <h2 id="subscription-heading" className="text-lg font-semibold">
-            Subscription
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            It starts on the registration day for {FEE.months} months unless you change it here. It counts once the payment is approved, and then the
-            seller is listed under Subscriptions.
-          </p>
-          <SubscriptionForm leadId={lead.id} from={toDateInput(subscription.from)} months={subscription.months} until={toDateInput(subscription.until)} />
-        </section>
-      )}
 
       <section aria-labelledby="login-heading" className="flex max-w-xl flex-col gap-3">
         <h2 id="login-heading" className="text-lg font-semibold">
@@ -152,7 +140,7 @@ export default async function LeadPage({ params }: PageProps<"/admin/leads/[id]"
             <p className="font-medium">Lead received · {LEAD_STATUS_LABELS.NEW}</p>
             <p className="text-sm text-muted-foreground">{formatIst(lead.createdAt)} IST · from the website</p>
           </li>
-          {/* Status changes, and approval and payment decisions, in the order they happened. */}
+          {/* Status changes, and approval decisions (and payment ones, from while there was a fee), in the order they happened. */}
           {[
             ...lead.statusChanges.map((c) => ({ ...c, what: `${LEAD_STATUS_LABELS[c.fromStatus]} → ${LEAD_STATUS_LABELS[c.toStatus]}` })),
             ...lead.decisionChanges.map((c) => ({

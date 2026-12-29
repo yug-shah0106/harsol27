@@ -2,8 +2,7 @@
 
 A curated, admin-vetted B2B marketplace for a trade community. Approved sellers list products,
 buyers search and submit verified inquiries, and each inquiry becomes a lead that unlocks the
-seller's contact details. Sellers pay an annual subscription off-platform — the portal tracks only a
-validity date. No cart, no orders, no payment handling; the platform's only job is to turn a search
+seller's contact details. Registering and selling are free. No cart, no orders, no payment handling; the platform's only job is to turn a search
 into a phone call.
 
 Delivered as a single responsive web application, installable as a PWA on Android and iOS.
@@ -14,8 +13,8 @@ Delivered as a single responsive web application, installable as a PWA on Androi
 pages (design system, home, About/Terms/Privacy, lead form with emails, leads and industries admin),
 accounts and sellers (phone sign-in, seller application with documents, admin approval with
 history), the marketplace (products with photos, search, browse by industry, inquiries that
-unlock seller contacts, seller and admin dashboards), subscriptions (staff record yearly payments
-and paid-until dates; reminder emails to sellers; a weekly renewal list to the team), and the 3D home page (Uttarayan kites, with a static fallback)
+unlock seller contacts, seller and admin dashboards), subscriptions (removed 2026-12-29, when selling became
+free; past payments stay on record in the admin), and the 3D home page (Uttarayan kites, with a static fallback)
 plus an installable app with an offline page; Phase 7 added the security review, access and
 accessibility checks for every role, and performance budgets ([docs/12-SECURITY-REVIEW.md](./docs/12-SECURITY-REVIEW.md)); Phase 8
 added backups, monitoring and one-command deploys ([deploy/README.md](./deploy/README.md)) and the
