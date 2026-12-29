@@ -18,7 +18,9 @@ fail() { echo "BACKUP FAILED: $1" >&2; record false "$1" || echo "…and the res
 last_line() { printf '%s' "$1" | tail -n 1 | cut -c1-300; }
 
 echo "Backing up to $name"
-out=$(pg_dump --format=custom --no-owner --no-privileges --file "$file.partial" 2>&1) || fail "pg_dump: $(last_line "$out")"
+# Only what is ours: Aiven keeps its own schema and extensions in our database, and refuses to let us
+# recreate them. A migration that adds an extension must add it here too, or the test restore fails.
+out=$(pg_dump --format=custom --exclude-schema=_avnadmin_monitor --extension=pg_trgm --no-owner --no-privileges --file "$file.partial" 2>&1) || fail "pg_dump: $(last_line "$out")"
 mv "$file.partial" "$file"
 size=$(stat -c %s "$file")
 
