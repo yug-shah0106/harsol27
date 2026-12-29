@@ -23,15 +23,16 @@ mv "$file.partial" "$file"
 size=$(stat -c %s "$file")
 
 # Prove the file restores: into a scratch database, compared with the live one, then dropped.
-dropdb --if-exists "$check_db" >/dev/null 2>&1 || true
-out=$(createdb "$check_db" 2>&1) || fail "createdb: $(last_line "$out")"
+# Made through our own database: Aiven refuses connections to the default ones (postgres, template1).
+dropdb --maintenance-db="$PGDATABASE" --if-exists "$check_db" >/dev/null 2>&1 || true
+out=$(createdb --maintenance-db="$PGDATABASE" "$check_db" 2>&1) || fail "createdb: $(last_line "$out")"
 if out=$(pg_restore --no-owner --no-privileges --exit-on-error -d "$check_db" "$file" 2>&1); then
   live=$(psql -X -At -c 'SELECT count(*) FROM "_prisma_migrations"')
   copy=$(psql -X -At -d "$check_db" -c 'SELECT count(*) FROM "_prisma_migrations"')
   tables=$(psql -X -At -d "$check_db" -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")
   [ "$live" = "$copy" ] && [ "$tables" -gt 10 ] && restored=true
 fi
-dropdb --if-exists "$check_db" >/dev/null 2>&1 || true
+dropdb --maintenance-db="$PGDATABASE" --if-exists "$check_db" >/dev/null 2>&1 || true
 [ "$restored" = true ] || fail "test restore: $(last_line "${out:-restored data did not match}")"
 
 # Off-site copy, only of a verified dump. Signed with AWS SigV4 (R2 and S3 both accept it).
