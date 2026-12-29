@@ -2,11 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { fill, formatShortDate, industryName } from "@/lib/i18n";
-import { leadSubscription } from "@/lib/subscription";
+import { fill, industryName } from "@/lib/i18n";
 import { requireMember } from "@/server/authz";
 import { db } from "@/server/db";
-import { getLocale, getMessages } from "@/server/locale";
+import { getMessages } from "@/server/locale";
 import { memberSignOutAction } from "./actions";
 
 export const metadata: Metadata = { title: "Your account", robots: { index: false } };
@@ -20,29 +19,14 @@ export default async function AccountPage() {
       where: { userId: member.id },
       select: {
         decision: true,
-        payment: true,
-        createdAt: true,
-        tenureMonths: true,
-        subscriptionFrom: true,
-        subscriptionUntil: true,
         businessCategory: true,
         industryOther: true,
         industries: { select: { name: true } },
       },
     }),
   ]);
-  const [locale, t] = [await getLocale(), await getMessages()];
+  const t = await getMessages();
   const a = t.account;
-  const subscription = lead ? leadSubscription(lead) : null;
-  const range = subscription && { months: subscription.months ?? "", from: formatShortDate(subscription.from, locale), until: formatShortDate(subscription.until, locale) };
-  // The subscription counts once the team has checked the payment screenshot.
-  const subscriptionLine = !lead || !range
-    ? t.common.none
-    : lead.payment === "APPROVED"
-      ? fill(range.months ? a.monthsRange : a.range, range)
-      : lead.payment === "REJECTED"
-        ? a.paymentRejected
-        : a.paymentPending;
   const industries = lead && [...lead.industries.map((i) => industryName(t, i.name)), ...(lead.industryOther ? [lead.industryOther] : [])].join(", ");
 
   return (
@@ -68,8 +52,6 @@ export default async function AccountPage() {
             <dd>
               <Badge variant="secondary">{t.decisions[lead.decision]}</Badge>
             </dd>
-            <dt className="text-muted-foreground">{a.subscription}</dt>
-            <dd>{subscriptionLine}</dd>
             <dt className="text-muted-foreground">{a.category}</dt>
             <dd>{t.categories[lead.businessCategory]}</dd>
             <dt className="text-muted-foreground">{a.industry}</dt>

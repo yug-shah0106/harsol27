@@ -25,7 +25,6 @@ test("marketplace: a seller lists a product, a buyer finds it, inquires and gets
   await completeSignIn(seller, sellerMobile);
   const { contactPhone, contactEmail } = await makeApprovedSeller(sellerMobile.e164, company);
   await seller.goto("/seller/dashboard");
-  await expect(seller.getByText(/Active until/)).toBeVisible();
   await seller.getByRole("link", { name: "Manage products" }).click();
   await seller.getByRole("link", { name: "Add a product" }).click();
 

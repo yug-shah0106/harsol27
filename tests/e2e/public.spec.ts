@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addPaymentScreenshot, choose, fillAddress, expectAccessible, fillLeadForm, sendClientIp, unique, watchCsp } from "./helpers";
+import { choose, fillAddress, expectAccessible, fillLeadForm, sendClientIp, unique, watchCsp } from "./helpers";
 import { withDb } from "./member";
 
 test.beforeEach(async ({ context }) => {
@@ -13,7 +13,7 @@ test("home page: real HTML hero, seeded industries, how it works, the offer and 
   await expect(page.getByRole("heading", { name: "A festival of trades" })).toBeAttached();
   await expect(page.getByRole("link", { name: "Food Products" })).toBeAttached();
   await expect(page.getByRole("heading", { name: "How it works" })).toBeAttached();
-  await expect(page.getByRole("heading", { name: /months on Harsol27/ })).toBeAttached();
+  await expect(page.getByRole("heading", { name: "No fee to sell on Harsol27" })).toBeAttached();
   await page.getByRole("main").getByRole("link", { name: "Register your business" }).first().click();
   await expect(page).toHaveURL(/\/Seller-Registration$/);
   expect(csp).toEqual([]);
@@ -100,14 +100,12 @@ test("the Seller registration form is at /Seller-Registration, and its old and l
   }
 });
 
-test("lead form: the fee is paid by the client's UPI QR code, UPI ID or bank account, and the QR code can be saved for a UPI app", async ({ page }) => {
+test("registering is free: no price, QR code or payment fields", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("main")).not.toContainText("₹");
   await page.goto("/Seller-Registration");
-  const qr = page.getByRole("img", { name: "UPI QR code for paying Shree Harsol Sattavis Jain Yuvak Trust" });
-  await expect.poll(() => qr.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-  for (const detail of ["9152000352m@pnb", "09952191031725", "PUNB0099510"]) await expect(page.getByText(detail, { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy IFSC" })).toBeVisible();
-  const saved = await page.request.get((await page.getByRole("link", { name: "Save the QR code" }).getAttribute("href"))!);
-  expect(saved.headers()["content-type"]).toBe("image/png"); // UPI apps open photos, not SVG files
+  await expect(page.getByRole("main")).not.toContainText(/₹|UPI|fee/i);
+  await expect(page.locator('main input[type="file"]')).toHaveCount(0);
 });
 
 test("lead form: a native place and an industry that aren't listed are chosen as Other and typed in", async ({ page }) => {
@@ -132,8 +130,6 @@ test("lead form: a native place and an industry that aren't listed are chosen as
   await expect(page.getByRole("listbox")).toHaveCount(0);
   await expect(industry).toHaveText("Other (not listed)");
   const own = page.getByLabel("Your industry");
-  await page.getByLabel("UPI transaction ID").fill("412345678901");
-  await addPaymentScreenshot(page);
 
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByText("Tell us your industry.")).toBeVisible();

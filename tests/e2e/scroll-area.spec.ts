@@ -9,7 +9,7 @@ test("on a phone, menus and tables scroll sideways, keyboard focus brings hidden
   await page.setViewportSize({ width: 375, height: 812 });
   const csp = watchCsp(page);
   await signInAs(page, STAFF.admin);
-  await page.goto("/admin/subscriptions?view=active");
+  await page.goto("/admin/subscriptions");
 
   const menu = page.getByRole("navigation", { name: "Admin" }).locator('[data-slot="scroll-area"]');
   const overflow = () => menu.evaluate((el) => ({ scrollable: el.scrollWidth > el.clientWidth, left: el.scrollLeft }));

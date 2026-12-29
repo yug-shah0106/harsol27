@@ -1,8 +1,7 @@
 "use client";
 
-import { CircleCheck, Download, MessageCircle } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
-import { CopyButton } from "@/components/copy-button";
 import { FieldMessage, FormAlert } from "@/components/form-feedback";
 import { useI18n } from "@/components/i18n";
 import { Button } from "@/components/ui/button";
@@ -10,29 +9,24 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Dropdown } from "@/components/ui/dropdown";
 import { CONTACT } from "@/lib/contact";
-import { PAYMENT_ACCOUNT, PAYMENT_QR_DOWNLOAD, PAYMENT_QR_SRC, rupees, type FeeToday } from "@/lib/fee";
-import { DOCUMENT_TYPES } from "@/lib/file-type";
-import { fill, formatLongDate, HTML_LANG, translateError } from "@/lib/i18n";
+import { HTML_LANG, translateError } from "@/lib/i18n";
 import { INDIAN_STATES } from "@/lib/indian-states";
 import { BUSINESS_CATEGORIES, fieldErrors, leadSchema, NATIVE_PLACES, OTHER_INDUSTRY, OTHER_NATIVE_PLACE } from "@/lib/lead-schema";
-import { DOCUMENT_MAX_BYTES } from "@/lib/seller-schema";
 import { UTM_STORAGE_KEY } from "@/lib/utm";
-import { createPaymentUploadAction, submitLeadAction } from "./actions";
+import { submitLeadAction } from "./actions";
 
 type Industry = { id: string; name: string };
-type UploadState = { status: "idle" } | { status: "uploading" } | { status: "done"; key: string; fileName: string } | { status: "error"; message: string };
 
-const FIELD_ORDER = ["firstName", "fatherName", "lastName", "phone", "email", "nativePlace", "nativePlaceOther", "address", "city", "state", "pincode", "businessCategory", "industryIds", "industryOther", "website", "instagram", "mapsLink", "upiTransactionId", "paymentProof"];
+const FIELD_ORDER = ["firstName", "fatherName", "lastName", "phone", "email", "nativePlace", "nativePlaceOther", "address", "city", "state", "pincode", "businessCategory", "industryIds", "industryOther", "website", "instagram", "mapsLink"];
 
 /** `industries`: already in the visitor's language and order (page.tsx). */
-export function LeadForm({ industries, fee }: { industries: Industry[]; fee: FeeToday }) {
+export function LeadForm({ industries }: { industries: Industry[] }) {
   const { locale, t } = useI18n();
   const r = t.registration;
   const [state, formAction, pending] = useActionState(submitLeadAction, null);
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
   const [industry, setIndustry] = useState("");
   const [nativePlace, setNativePlace] = useState("");
-  const [proof, setProof] = useState<UploadState>({ status: "idle" });
   const formRef = useRef<HTMLFormElement>(null);
   const successRef = useRef<HTMLDivElement>(null);
 
@@ -97,26 +91,6 @@ export function LeadForm({ industries, fee }: { industries: Industry[]; fee: Fee
   const describe = (name: string) => (errors[name] ? `${name}-error` : undefined);
   const clear = (name: string) => () =>
     setClientErrors((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== name)));
-
-  // The screenshot goes straight to storage (like seller documents); the form only carries its key.
-  async function uploadProof(file: File | undefined) {
-    clear("paymentProof")();
-    if (!file) return setProof({ status: "idle" });
-    if (!(file.type in DOCUMENT_TYPES)) return setProof({ status: "error", message: r.fileType });
-    if (file.size > DOCUMENT_MAX_BYTES) return setProof({ status: "error", message: r.fileSize });
-    setProof({ status: "uploading" });
-    try {
-      const ticket = await createPaymentUploadAction({ fileName: file.name, contentType: file.type, sizeBytes: file.size });
-      if (!ticket.ok) return setProof({ status: "error", message: ticket.error });
-      const response = await fetch(ticket.data.uploadUrl, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
-      if (!response.ok) throw new Error(`Storage responded ${response.status}`);
-      setProof({ status: "done", key: ticket.data.key, fileName: file.name });
-    } catch (error) {
-      console.error("Payment screenshot upload failed", error);
-      setProof({ status: "error", message: r.uploadFailed });
-    }
-  }
-  const proofMessage = proof.status === "error" ? translateError(t, proof.message) : errors.paymentProof;
 
   return (
     <form ref={formRef} action={formAction} onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
@@ -304,123 +278,10 @@ export function LeadForm({ industries, fee }: { industries: Industry[]; fee: Fee
         </Field>
       </fieldset>
 
-      {/* Paid by UPI to the team's QR code; the team checks the screenshot (no payment gateway). */}
-      <fieldset className="flex flex-col gap-4">
-        <legend className="mb-1 font-medium">{r.pay}</legend>
-        <div className="flex flex-col gap-5 rounded-xl border border-border bg-secondary/60 p-4 sm:p-5">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-            <div className="flex shrink-0 flex-col items-center gap-2">
-              {/* A plain <img>: a QR code must stay pixel-exact to scan, and next/image adds an inline style our CSP blocks. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={PAYMENT_QR_SRC}
-                alt={fill(r.qrAlt, { name: PAYMENT_ACCOUNT.name })}
-                width={176}
-                height={176}
-                className="size-44 rounded-lg border border-border bg-white p-2"
-              />
-              {/* A PNG: on a phone, UPI apps scan a saved QR code from the photos. */}
-              <a href={PAYMENT_QR_DOWNLOAD} download="harsol27-upi-qr.png" className="inline-flex items-center gap-1.5 py-1 text-sm font-medium text-primary underline">
-                <Download aria-hidden="true" className="size-4" />
-                {r.saveQr}
-              </a>
-            </div>
-            <div className="flex flex-col gap-3">
-              <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                {fee.offerLastDay && (
-                  <s className="font-display text-2xl leading-none text-muted-foreground">
-                    <span className="sr-only">{r.usualPrice}</span>
-                    {rupees(fee.regular)}
-                  </s>
-                )}
-                <span className="font-display text-4xl leading-none text-primary">{rupees(fee.amount)}</span>
-                <span className="text-sm font-medium">{fill(r.forMonths, { months: fee.months })}</span>
-              </p>
-              {fee.offerLastDay && (
-                <p className="w-fit rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold">{fill(r.offerTill, { date: formatLongDate(fee.offerLastDay, locale) })}</p>
-              )}
-              <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm">
-                {r.paySteps.map((step) => (
-                  <li key={step}>{fill(step, { amount: rupees(fee.amount) })}</li>
-                ))}
-              </ol>
-            </div>
-          </div>
-
-          <div className="rounded-lg border border-border bg-card p-4">
-            <h2 className="text-sm font-semibold">{r.bankTitle}</h2>
-            <dl className="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-              {[
-                { label: r.accountName, value: PAYMENT_ACCOUNT.name, wide: true },
-                { label: r.upiId, value: PAYMENT_ACCOUNT.upiId, copy: true },
-                { label: r.accountNumber, value: PAYMENT_ACCOUNT.accountNumber, copy: true },
-                { label: r.ifsc, value: PAYMENT_ACCOUNT.ifsc, copy: true },
-                { label: r.bank, value: PAYMENT_ACCOUNT.bank, note: fill(r.branch, { branch: PAYMENT_ACCOUNT.branch }) },
-              ].map((item) => (
-                <div key={item.label} className={item.wide ? "sm:col-span-2" : undefined}>
-                  <dt className="text-muted-foreground">{item.label}</dt>
-                  <dd className="flex min-h-8 items-center gap-1 font-medium">
-                    <span>
-                      {item.value}
-                      {item.note && <span className="block font-normal text-muted-foreground">{item.note}</span>}
-                    </span>
-                    {item.copy && <CopyButton value={item.value} what={item.label} compact />}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </div>
-        <Field data-invalid={!!errors.upiTransactionId}>
-          <FieldLabel htmlFor="upiTransactionId">{r.transactionId}</FieldLabel>
-          <Input
-            id="upiTransactionId"
-            name="upiTransactionId"
-            required
-            maxLength={40}
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            aria-invalid={!!errors.upiTransactionId}
-            aria-describedby={["upiTransactionId-hint", describe("upiTransactionId")].filter(Boolean).join(" ")}
-            onChange={clear("upiTransactionId")}
-          />
-          <p id="upiTransactionId-hint" className="text-sm text-muted-foreground">
-            {r.transactionIdHint}
-          </p>
-          <FieldMessage id="upiTransactionId-error" message={errors.upiTransactionId} />
-        </Field>
-        <Field data-invalid={!!proofMessage}>
-          <FieldLabel htmlFor="paymentProof">{r.screenshot}</FieldLabel>
-          <input type="hidden" name="paymentProof" value={proof.status === "done" ? proof.key : ""} />
-          <Input
-            id="paymentProof"
-            type="file"
-            accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
-            className="h-auto py-2"
-            aria-invalid={!!proofMessage}
-            aria-describedby={["paymentProof-hint", "paymentProof-status", proofMessage ? "paymentProof-error" : ""].filter(Boolean).join(" ")}
-            onChange={(e) => void uploadProof(e.target.files?.[0])}
-          />
-          <p id="paymentProof-hint" className="text-sm text-muted-foreground">
-            {r.screenshotHint}
-          </p>
-          <p id="paymentProof-status" aria-live="polite" className="text-sm text-muted-foreground empty:hidden">
-            {proof.status === "uploading" && r.uploading}
-            {proof.status === "done" && (
-              <span className="flex items-center gap-1.5 text-success">
-                <CircleCheck aria-hidden="true" className="size-4" /> {fill(r.uploaded, { name: proof.fileName })}
-              </span>
-            )}
-          </p>
-          <FieldMessage id="paymentProof-error" message={proofMessage} />
-        </Field>
-      </fieldset>
-
       <p className="text-sm text-muted-foreground">{r.allRequired}</p>
 
-      <Button type="submit" size="lg" disabled={pending || proof.status === "uploading"} className="w-full sm:w-fit">
-        {pending ? r.sending : proof.status === "uploading" ? r.uploadingButton : r.submit}
+      <Button type="submit" size="lg" disabled={pending} className="w-full sm:w-fit">
+        {pending ? r.sending : r.submit}
       </Button>
     </form>
   );

@@ -15,7 +15,6 @@ export type LeadForEmail = {
   website?: string | null;
   instagram?: string | null;
   mapsLink?: string | null;
-  paymentProofKey?: string | null;
   phone: string;
   email: string;
   businessCategory: string;
@@ -82,7 +81,6 @@ export function leadTeamAlertEmail(lead: LeadForEmail, to: string[], appUrl: str
     ["Website", lead.website ?? "Not given"],
     ["Instagram", lead.instagram ? `@${lead.instagram}` : "Not given"],
     ["Google Maps", lead.mapsLink ?? "Not given"],
-    ["Payment screenshot", lead.paymentProofKey ? "Added: open the lead in admin to check it" : "Not added"],
     ["Received", `${lead.createdAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST`],
   ];
   return {

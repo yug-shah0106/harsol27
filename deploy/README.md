@@ -7,7 +7,7 @@ One Docker Compose stack on one server:
 | `db` | PostgreSQL 18. Not reachable from outside the server. |
 | `migrate` | Applies database changes, then exits. The new app starts only after it succeeds. |
 | `app` | The website (Next.js), on `127.0.0.1:3000`. A tunnel or proxy puts it on the internet. |
-| `worker` | Background jobs: emails, photo processing, reminders, the daily health check. |
+| `worker` | Background jobs: emails, photo processing, the daily health check. |
 | `backup` | Nightly database backups, each one test-restored, optionally copied off-site. |
 | `ngrok` | Optional (`COMPOSE_PROFILES=ngrok`): the public staging address. |
 | `s3` | Optional (`COMPOSE_PROFILES=local-s3`): local file storage when there is no R2 bucket yet. |

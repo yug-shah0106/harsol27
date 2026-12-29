@@ -78,18 +78,18 @@ export const PNG_FILE = (name: string) => ({
 });
 
 /**
- * Turns a signed-in member into an approved seller directly in the database, paid up for 30 days
- * unless told otherwise (null = no payment yet). Approval has its own test; this keeps the others focused.
+ * Turns a signed-in member into an approved seller directly in the database.
+ * Approval has its own test; this keeps the others focused.
  */
-export async function makeApprovedSeller(e164: string, company: string, paidForDays: number | null = 30): Promise<{ contactPhone: string; contactEmail: string }> {
+export async function makeApprovedSeller(e164: string, company: string): Promise<{ contactPhone: string; contactEmail: string }> {
   const contactPhone = `+9179${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
   const contactEmail = `sales.${Date.now()}.${Math.random().toString(36).slice(2, 7)}@seller.example.test`;
   await withDb((db) =>
     db.query(
-      `INSERT INTO "Seller" ("id","userId","companyName","slug","city","state","contactName","contactPhone","contactEmail","status","paidUntil","detailsSavedAt","createdAt","updatedAt")
-       SELECT gen_random_uuid(), "id", $2, $3, 'Rajkot', 'Gujarat', 'Kiran Patel', $4, $5, 'APPROVED', current_date + $6::int, now(), now(), now()
+      `INSERT INTO "Seller" ("id","userId","companyName","slug","city","state","contactName","contactPhone","contactEmail","status","detailsSavedAt","createdAt","updatedAt")
+       SELECT gen_random_uuid(), "id", $2, $3, 'Rajkot', 'Gujarat', 'Kiran Patel', $4, $5, 'APPROVED', now(), now(), now()
        FROM "User" WHERE "mobile" = $1`,
-      [e164, company, `${company.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Math.random().toString(36).slice(2, 7)}`, contactPhone, contactEmail, paidForDays],
+      [e164, company, `${company.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Math.random().toString(36).slice(2, 7)}`, contactPhone, contactEmail],
     ),
   );
   return { contactPhone, contactEmail };

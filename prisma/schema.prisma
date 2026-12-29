@@ -183,14 +183,14 @@ model Lead {
   website           String? // optional links to the business (http(s) only)
   instagram         String? // handle, without the @
   mapsLink          String? // a Google Maps link
-  tenureMonths      Int? // months the fee bought (lib/fee.ts when they registered); an admin can change it
+  tenureMonths      Int? // months the fee bought; null since registering became free (2026-12-29)
   // The subscription's dates as an admin set them (since 2026-10-21); until then it runs from the registration
   // day for tenureMonths (lib/subscription.ts → leadSubscription). It counts once the payment is approved.
   subscriptionFrom  DateTime?        @db.Date
   subscriptionUntil DateTime?        @db.Date
-  paymentProofKey   String? // storage key of the payment screenshot (Pre-registration requires one since 2026-10-17)
+  paymentProofKey   String? // storage key of the payment screenshot (asked for from 2026-10-17 until registering became free, 2026-12-29)
   paymentProofName  String? // its file name as uploaded; display only
-  upiTransactionId  String? // from the payment app's receipt, as typed without spaces (required since 2026-10-31, older leads have none)
+  upiTransactionId  String? // from the payment app's receipt, as typed without spaces (asked for from 2026-10-31 until registering became free, 2026-12-29)
   status            LeadStatus       @default(NEW)
   sourceIp          String?          @db.Inet // staff-only; null if the proxy sent no client IP
   userAgent         String? // staff-only
@@ -260,7 +260,7 @@ model Seller {
   contactPhone   String // PROTECTED: read only through server/contact-access.ts
   contactEmail   String // PROTECTED
   status         SellerStatus @default(PENDING)
-  paidUntil      DateTime?    @db.Date // null = never paid → not public
+  paidUntil      DateTime?    @db.Date // from before selling became free (2026-12-29); no longer decides visibility
   detailsSavedAt DateTime? // when the seller saved the company verification form; until then a DRAFT holds only what the Seller registration gave
   // Company-detail columns are added in Phase 3 once the document list is decided.
   createdAt      DateTime     @default(now())

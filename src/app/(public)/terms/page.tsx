@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DraftNotice, ProsePage } from "@/components/prose-page";
 import { CONTACT } from "@/lib/contact";
-import { FEE, longDate, rupees } from "@/lib/fee";
 import { pageMetadata } from "@/lib/seo";
 import { getLocale } from "@/server/locale";
 import { TermsGu, TermsHi } from "./translations";
@@ -14,15 +13,15 @@ export const metadata: Metadata = pageMetadata({
   keywords: ["Harsol27 terms"],
 });
 
-// Draft written from what the site actually does (updated 2026-10-21: the trust, the fee, payment checks, logins).
-// Refunds and the governing law are not covered until the client decides them. Must be reviewed by the client's
+// Draft written from what the site actually does (updated 2026-12-29: registering and selling are free).
+// Refunds of the fee paid before that, and the governing law, are not covered until the client decides them. Must be reviewed by the client's
 // legal adviser before launch.
 const TITLE = { en: "Terms of use", hi: "उपयोग के नियम", gu: "ઉપયોગના નિયમો" } as const;
 
 export default async function TermsPage() {
   const locale = await getLocale();
   return (
-    <ProsePage title={TITLE[locale]} updated="2026-12-12">
+    <ProsePage title={TITLE[locale]} updated="2026-12-29">
       <DraftNotice />
       {locale === "hi" ? <TermsHi /> : locale === "gu" ? <TermsGu /> : <TermsEn />}
     </ProsePage>
@@ -46,18 +45,13 @@ function TermsEn() {
       <p>
         Harsol27 has no cart and takes no orders or payments for deals between buyers and sellers. Price, quantity,
         quality, delivery and payment are agreed directly between the buyer and the seller, who are each responsible for
-        their own side of the deal. (The only payment involved is the seller registration fee, below.)
+        their own side of the deal.
       </p>
-      <h2>Seller registration and the fee</h2>
+      <h2>Seller registration</h2>
       <ul>
         <li>
-          Registering as a seller costs {rupees(FEE.regular)} for {FEE.months} months ({rupees(FEE.offer)} if you register by{" "}
-          {longDate(FEE.offerLastDay)}). You pay by UPI or bank transfer to the trust&apos;s account shown on the{" "}
-          <Link href="/Seller-Registration">Seller registration</Link> page, and add the UPI transaction ID and a screenshot of the payment to the form.
-        </li>
-        <li>
-          Our team checks your details and your payment. Your subscription counts once the payment is confirmed, and runs for
-          the period shown on your account page (normally {FEE.months} months from the day you registered).
+          Registering and selling on Harsol27 are free. You register on the <Link href="/Seller-Registration">Seller registration</Link> page, and our team
+          checks your details.
         </li>
         <li>
           Your seller login comes from us: once your registration is approved, our team gives you a username and password.

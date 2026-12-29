@@ -12,9 +12,6 @@ export const QUEUES = {
   sellerDecision: "seller-decision",
   productPhoto: "product-photo",
   inquiryNotification: "inquiry-notification",
-  subscriptionReminders: "subscription-reminders", // daily: finds the reminders due and queues one email each
-  subscriptionReminderEmail: "subscription-reminder-email",
-  subscriptionSummary: "subscription-summary", // weekly, to the team
   opsCheck: "ops-check", // daily: backups, worker, failed jobs → email the team if anything is wrong
   passwordResetEmail: "password-reset-email",
   memberLoginEmail: "member-login-email",
@@ -25,8 +22,6 @@ export type LeadJob = { leadId: string };
 export type SellerChangeJob = { changeId: string };
 export type PhotoJob = { photoId: string };
 export type InquiryJob = { inquiryId: string };
-/** Points at one SubscriptionReminder row, which exists once per seller, paid-until date and reminder. */
-export type ReminderJob = { reminderId: string };
 /** The reset token itself: Better Auth keeps only its row (which expires in an hour), so the job carries it. */
 export type PasswordResetJob = { userId: string; token: string };
 /**

@@ -201,16 +201,6 @@ Use the components in `src/components/ui/` rather than restyling raw elements.
 - **Optional group** (Seller registration's "Links to your business"): a `<fieldset>` whose legend says
   "(optional)" in muted text: Website, Instagram (any of @name, name or a link) and Google Maps link.
   Links are tidied ("https://" added) and only http(s) addresses are kept.
-- **Payment** (Seller registration's "Pay the fee", `src/lib/fee.ts`): a turmeric panel with the client's UPI QR
-  code on a white tile beside the price. The QR is their printed bank code module for module (never
-  re-encoded, never a logo over it), in brown ink with kumkum corner markers and a white margin. Beside it: the regular price struck through
-  in muted serif, the offer price in large kumkum serif, "for 15 months", a marigold "Offer price till …" pill
-  while the offer lasts and three numbered steps. Under the QR, a "Save the QR code" link (a PNG, so UPI
-  apps can open it from the phone's photos). Below both, a white card "Pay by UPI ID or bank transfer":
-  account name, UPI ID, account number, IFSC and bank (branch beneath), two columns from 640px, with
-  icon-only Copy buttons (`CopyButton compact`) on the values people type. Under the panel, a
-  required "Payment screenshot" file field (JPG, PNG or PDF, 5 MB) that uploads at once and shows
-  "Uploaded: name"; Submit waits for the upload.
 - **Card** (a plain bordered `div`, not the shadcn `<Card>`): white, 1px `border`, radius 22px, padding 16–20px
   (form panels 20px, 32px from 640px up).
   - Clickable cards turn the border kumkum on hover.
@@ -232,7 +222,7 @@ Use the components in `src/components/ui/` rather than restyling raw elements.
   - "Registrations, last 14 days" (an SVG bar a day, today in marigold) beside "Waiting for approval" (the
     five waiting longest);
   - "Top native places" and "By category" as thin bars;
-  - "Marketplace": the seller, inquiry and subscription counts as small cards ("opens after launch" before then).
+  - "Marketplace": the seller and inquiry counts as two small cards.
   Charts are SVG with sizes as attributes (the CSP blocks inline styles). The pending marigold is #f2a20c,
   the toran's, because `accent` turns dark brown in dark mode. Each card opens the filtered list; the leads
   list has an Approval filter for that.
@@ -241,14 +231,11 @@ Use the components in `src/components/ui/` rather than restyling raw elements.
   to open a small list (Pending, Approved, Rejected) and the choice is saved at once; viewers see the pill only.
   It is the Dropdown with `triggerClassName` restyling its button. Separate from the contact status; each
   change is in the lead's history ("Approval: Pending → Approved").
-- **Payment pill** (a lead's page): the same pill for the payment, beside "View the screenshot". An admin
-  checks the screenshot, then sets Approved; only then does the subscription count, and the seller is listed
-  under Subscriptions → Seller registrations. In the history as "Payment: Pending → Approved".
 - **Lead page details**: a white card with the details side by side, label over value: three columns from
-  1024px, two from 640px, one on phones (the browser string spans the row). First Approval, Payment, Payment
-  screenshot, Subscription. Under the card, for admins, **Subscription**: Start date, Tenure (months) and End
-  date side by side, then "Save subscription". Changing the start or the tenure fills in the end date (the
-  day before the same date, that many months later); the end can still be changed by hand.
+  1024px, two from 640px, one on phones (the browser string spans the row). First Approval; registrations from
+  while there was a fee then show Payment, Payment screenshot, UPI transaction ID and Subscription, read-only.
+- **Subscriptions and UPI transactions** (admin): read-only tables of what was paid before registering and
+  selling became free (client, 2026-12-29). Nothing on them can be changed.
 - **Table** (`table.tsx`): sits in a ScrollArea that scrolls sideways on phones and takes its card's rounded corners. Pass `scrollLabel`
   so keyboard users can reach it.
 - **ScrollArea** (`scroll-area.tsx`): use it for anything that scrolls inside a page.
@@ -344,9 +331,8 @@ Use the components in `src/components/ui/` rather than restyling raw elements.
     as the section scrolls by (`data-light`).
   - **Step medallions**: gold discs with a large Fraunces number, joined by a gold path that draws itself
     with the scroll (`data-path`).
-  - **Ticket**: the offer, a kumkum stub with the price counting up and the regular price struck through,
-    a dashed perforation with notches cut from both sides, and the details on white, headed
-    "સેલર રજીસ્ટ્રેશન ઓફર · Seller registration offer".
+  - **Ticket**: the offer, a kumkum stub that says "Free" (no price, since 2026-12-29), a dashed perforation
+    with notches cut from both sides, and the details on white, headed "સેલર રજીસ્ટ્રેશન · Seller registration".
   - **Rotating word** (`<RotatingWord>`): "manufacturers / wholesalers / traders", one sliding up every
     2.2s; hidden from screen readers, which get the whole sentence.
   - **Closing card**: fixed kumkum with marigold in both modes, a turning rangoli, and floating petals.
@@ -366,15 +352,14 @@ Use the components in `src/components/ui/` rather than restyling raw elements.
   same card with "Username" and "Password" (the team's), then "No seller login yet? Register your business"
   and "Buying? Sign in as a buyer". Seller pages send visitors here; a seller always lands on their dashboard.
 - **Seller area** (since 2026-10-27): a tab bar of Dashboard, Company verification, Product listing and, once
-  approved, Inquiries and Subscription. `/seller` and `/seller/apply` redirect to the new addresses.
+  approved, Inquiries. `/seller`, `/seller/apply` and `/seller/subscription` (selling is free) redirect to the new addresses.
   - **One application** (client, 2026-10-30): the seller fills in company details and products, in either order,
     then one **Send for approval** button (dashboard and Product listing, once both are there) sends them to the
     team together; one Approve covers both. Until then the seller is a draft the team can't see.
   - **Dashboard** (`/seller/dashboard`), laid out like the admin overview: the greeting card (date, Fraunces
     "Good afternoon, Meera", company and status, rangoli, the next step or Send for approval), then either their
     three steps (registration, company verification, product listing; done ones bordered green with a tick)
-    or, once approved, "At a glance" stat cards (`StatCard`, shared with the admin) and the subscription
-    status; then the product listing (the latest five) and the profile card (login details, and once sent the
+    or, once approved, "At a glance" stat cards (`StatCard`, shared with the admin); then the product listing (the latest five) and the profile card (login details, and once sent the
     contact, address and "about" form, saved at once without a new review).
   - **Company verification** (`/seller/companyverification`): the company details and documents form, saved as a
     draft; once sent, its status and what was sent.

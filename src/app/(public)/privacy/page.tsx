@@ -17,12 +17,13 @@ export const metadata: Metadata = pageMetadata({
 // How long registrations are kept, and requests to delete them, wait for the client's decision. Legal review is
 // required before launch (see docs/FUTURE.md). 2026-10-24: the language cookie; Hindi and Gujarati (translations.tsx);
 // buyer accounts, inquiries and selling, now the full site is open. 2026-10-31: the UPI transaction ID.
+// 2026-12-29: registering is free; what earlier registrations gave with their payment is still kept.
 const TITLE = { en: "Privacy policy", hi: "गोपनीयता नीति", gu: "ગોપનીયતા નીતિ" } as const;
 
 export default async function PrivacyPage() {
   const locale = await getLocale();
   return (
-    <ProsePage title={TITLE[locale]} updated="2026-10-31">
+    <ProsePage title={TITLE[locale]} updated="2026-12-29">
       <DraftNotice />
       {locale === "hi" ? <PrivacyHi /> : locale === "gu" ? <PrivacyGu /> : <PrivacyEn />}
     </ProsePage>
@@ -42,7 +43,7 @@ function PrivacyEn() {
         <li>Your first name, your middle name and your last name, your WhatsApp number and email address.</li>
         <li>Your native place, and your address, city, state and pincode.</li>
         <li>If you give them: your business&apos;s website, Instagram name and Google Maps link.</li>
-        <li>Your UPI transaction ID, and a screenshot of your payment. The screenshot is kept in private storage, and only the Harsol27 team can see them.</li>
+        <li>If you registered while there was a fee: your UPI transaction ID, and a screenshot of your payment. The screenshot is kept in private storage, and only the Harsol27 team can see them.</li>
         <li>Your business category and industry.</li>
         <li>
           The IP address and browser details of the device used to send the form. These are used only to investigate
@@ -61,7 +62,7 @@ function PrivacyEn() {
           choose a new password with the &ldquo;Forgot password?&rdquo; link, that copy is deleted.
         </li>
         <li>When you sign in, and failed attempts to sign in (used to lock out password guessing for a while).</li>
-        <li>Whether your registration and your payment were approved, and your subscription&apos;s dates.</li>
+        <li>Whether your registration was approved. If you paid the earlier fee: whether your payment was approved, and your subscription&apos;s dates.</li>
       </ul>
       <h2>If you create a buyer account</h2>
       <ul>
@@ -92,7 +93,7 @@ function PrivacyEn() {
       <ul>
         <li>To contact you about joining Harsol27.</li>
         <li>To send you a confirmation email that we received your details.</li>
-        <li>To check your payment, keep track of your subscription and give you a login.</li>
+        <li>To check your registration and give you a login.</li>
         <li>To let buyers send inquiries and see sellers&apos; contact details.</li>
         <li>To protect the site against spam and misuse.</li>
       </ul>

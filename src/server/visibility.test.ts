@@ -22,26 +22,19 @@ describe("publicProductWhere", () => {
     inactiveIndustryId = (await makeIndustry(false)).id;
   });
 
-  async function isPublic(productId: string, now = new Date()) {
-    return (await db().product.count({ where: { AND: [{ id: productId }, publicProductWhere(now)] } })) === 1;
+  async function isPublic(productId: string) {
+    return (await db().product.count({ where: { AND: [{ id: productId }, publicProductWhere()] } })) === 1;
   }
 
-  it("shows a listed product of an approved seller whose paid-until date has not passed", async () => {
-    const { seller } = await makeSeller();
+  it.each([
+    ["never paid (selling is free)", {}],
+    ["paid before selling was free, until a date that has passed", { paidUntil: daysFromToday(-1) }],
+  ])("shows a listed product of an approved seller who %s", async (_label, options) => {
+    const { seller } = await makeSeller(options);
     expect(await isPublic((await makeProduct(seller.id, industryId)).id)).toBe(true);
   });
 
-  it("still shows it on the paid-until date itself, and hides it the day after (India time)", async () => {
-    const { seller } = await makeSeller({ paidUntil: daysFromToday(0) });
-    const product = await makeProduct(seller.id, industryId);
-    expect(await isPublic(product.id)).toBe(true);
-    const tomorrowInIndia = new Date(daysFromToday(1).getTime() - 5.5 * 3600_000 + 60_000); // 00:01 IST tomorrow
-    expect(await isPublic(product.id, tomorrowInIndia)).toBe(false);
-  });
-
   it.each([
-    ["the seller never paid", { paidUntil: null }],
-    ["the subscription expired yesterday", { paidUntil: daysFromToday(-1) }],
     ["the seller is pending", { status: "PENDING" as const }],
     ["the seller is suspended", { status: "SUSPENDED" as const }],
     ["the seller was rejected", { status: "REJECTED" as const }],

@@ -22,24 +22,20 @@ const PILL: Record<LeadDecisionValue, string> = {
 export function LeadDecision({
   lead,
   canDecide,
-  subject = "APPROVAL",
 }: {
-  lead: { id: string; fullName: string; decision: LeadDecisionValue; payment?: LeadDecisionValue };
+  lead: { id: string; fullName: string; decision: LeadDecisionValue };
   canDecide: boolean;
-  /** The registration itself, or its payment (checked against the screenshot): the same pill, decided separately. */
-  subject?: "APPROVAL" | "PAYMENT";
 }) {
-  const current = subject === "PAYMENT" ? (lead.payment ?? "PENDING") : lead.decision;
   const [state, action, pending] = useActionState(decideLeadAction, null);
-  const [shown, show] = useOptimistic(current);
+  const [shown, show] = useOptimistic(lead.decision);
 
-  if (!canDecide) return <Badge className={PILL[current]}>{LEAD_DECISION_LABELS[current]}</Badge>;
+  if (!canDecide) return <Badge className={PILL[lead.decision]}>{LEAD_DECISION_LABELS[lead.decision]}</Badge>;
 
-  const id = `${subject === "PAYMENT" ? "payment" : "decision"}-${lead.id}`;
+  const id = `decision-${lead.id}`;
   return (
     <div className="flex flex-col items-start gap-1">
       <label htmlFor={id} className="sr-only">
-        {subject === "PAYMENT" ? "Payment" : "Approval"} for {lead.fullName}
+        Approval for {lead.fullName}
       </label>
       <Dropdown
         id={id}
@@ -52,7 +48,6 @@ export function LeadDecision({
             const form = new FormData();
             form.set("leadId", lead.id);
             form.set("decision", value);
-            form.set("subject", subject);
             action(form);
           })
         }

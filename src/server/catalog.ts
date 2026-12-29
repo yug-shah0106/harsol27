@@ -39,13 +39,13 @@ export type ProductCard = Prisma.ProductGetPayload<{ select: typeof cardSelect }
  * product query only tests Product's own columns and can use their indexes. (Testing the joined
  * names inside the OR made Postgres read every product: ~350 ms per search at 100,000 products.)
  */
-async function wordCondition(word: string, now: Date): Promise<Prisma.ProductWhereInput> {
+async function wordCondition(word: string): Promise<Prisma.ProductWhereInput> {
   const contains = { contains: word, mode: "insensitive" as const };
   // ponytail: the seller ids go into the query as a list; past ~30,000 matching sellers, switch to a
   // raw `"sellerId" = ANY(ARRAY(SELECT …))` (scripts/search-benchmark.ts measures it).
   const [industries, sellers] = await Promise.all([
     db().industry.findMany({ where: { isActive: true, name: contains }, select: { id: true } }),
-    db().seller.findMany({ where: { AND: [publicSellerWhere(now), { companyName: contains }] }, select: { id: true } }),
+    db().seller.findMany({ where: { AND: [publicSellerWhere(), { companyName: contains }] }, select: { id: true } }),
   ]);
   return {
     OR: [
@@ -62,12 +62,12 @@ async function wordCondition(word: string, now: Date): Promise<Prisma.ProductWhe
  * the product name, description, industry or seller name (trigram indexes keep "contains" fast).
  * Newest listings first.
  */
-export async function searchProducts(params: SearchParams, now = new Date()) {
+export async function searchProducts(params: SearchParams) {
   const words = (params.q ?? "").split(/\s+/).filter(Boolean).slice(0, 8);
   const where: Prisma.ProductWhereInput = {
     AND: [
-      publicProductWhere(now),
-      ...(await Promise.all(words.map((word) => wordCondition(word, now)))),
+      publicProductWhere(),
+      ...(await Promise.all(words.map((word) => wordCondition(word)))),
       ...(params.industry ? [{ industry: { slug: params.industry } }] : []),
       ...(params.state ? [{ seller: { state: params.state } }] : []),
       ...(params.city ? [{ seller: { city: { contains: params.city, mode: "insensitive" as const } } }] : []),
@@ -87,10 +87,10 @@ export async function searchProducts(params: SearchParams, now = new Date()) {
 }
 
 /** Active industries with how many visible products each has. */
-export async function listIndustriesWithCounts(now = new Date()) {
+export async function listIndustriesWithCounts() {
   const industries = await db().industry.findMany({
     where: { isActive: true },
-    select: { id: true, name: true, slug: true, _count: { select: { products: { where: publicProductWhere(now) } } } },
+    select: { id: true, name: true, slug: true, _count: { select: { products: { where: publicProductWhere() } } } },
   });
   return alphabetical(industries).map(({ _count, ...industry }) => ({ ...industry, productCount: _count.products }));
 }
@@ -103,7 +103,7 @@ export function getActiveIndustryBySlug(slug: string) {
  * A product page. Public when visible; otherwise only its seller and staff can preview it (with a
  * notice). Returns null for everyone else, so hidden listings are indistinguishable from missing ones.
  */
-export async function getProductForPage(slug: string, viewer: Viewer, now = new Date()) {
+export async function getProductForPage(slug: string, viewer: Viewer) {
   const product = await db().product.findUnique({
     where: { slug },
     select: {
@@ -120,7 +120,7 @@ export async function getProductForPage(slug: string, viewer: Viewer, now = new 
     },
   });
   if (!product) return null;
-  const isPublic = (await db().product.count({ where: { AND: [{ id: product.id }, publicProductWhere(now)] } })) === 1;
+  const isPublic = (await db().product.count({ where: { AND: [{ id: product.id }, publicProductWhere()] } })) === 1;
   const isOwner = viewer?.kind === "member" && viewer.id === product.seller.userId;
   if (!isPublic && !isOwner && viewer?.kind !== "staff") return null;
   const { id, slug: sellerSlug, companyName, city, state } = product.seller;
@@ -128,14 +128,14 @@ export async function getProductForPage(slug: string, viewer: Viewer, now = new 
 }
 
 /** A public seller profile with their visible products. Null unless the seller is public. */
-export async function getPublicSeller(slug: string, now = new Date()) {
+export async function getPublicSeller(slug: string) {
   const seller = await db().seller.findFirst({
-    where: { AND: [{ slug }, publicSellerWhere(now)] },
+    where: { AND: [{ slug }, publicSellerWhere()] },
     select: { id: true, userId: true, slug: true, companyName: true, description: true, city: true, state: true, createdAt: true },
   });
   if (!seller) return null;
   const products = await db().product.findMany({
-    where: { AND: [{ sellerId: seller.id }, publicProductWhere(now)] },
+    where: { AND: [{ sellerId: seller.id }, publicProductWhere()] },
     orderBy: { createdAt: "desc" },
     take: 60,
     select: cardSelect,
@@ -144,10 +144,10 @@ export async function getPublicSeller(slug: string, now = new Date()) {
 }
 
 /** For the sitemap: every visible product and seller. */
-export async function listPublicSlugs(now = new Date()) {
+export async function listPublicSlugs() {
   const [products, sellers] = await Promise.all([
-    db().product.findMany({ where: publicProductWhere(now), select: { slug: true, updatedAt: true }, take: 45_000 }),
-    db().seller.findMany({ where: publicSellerWhere(now), select: { slug: true, updatedAt: true }, take: 5_000 }),
+    db().product.findMany({ where: publicProductWhere(), select: { slug: true, updatedAt: true }, take: 45_000 }),
+    db().seller.findMany({ where: publicSellerWhere(), select: { slug: true, updatedAt: true }, take: 5_000 }),
   ]);
   return { products, sellers };
 }

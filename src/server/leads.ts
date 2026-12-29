@@ -2,12 +2,9 @@ import "server-only";
 import { isValidPhoneNumber } from "libphonenumber-js/max";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
-import { DOCUMENT_TYPES, detectDocumentType } from "@/lib/file-type";
 import { BUSINESS_CATEGORIES, fieldErrors, leadSchema, OTHER_INDUSTRY, OTHER_NATIVE_PLACE, type BusinessCategoryValue } from "@/lib/lead-schema";
-import { FEE } from "@/lib/fee";
 import { leadSubscription } from "@/lib/subscription";
 import { LEAD_DECISIONS, LEAD_DECISION_LABELS, LEAD_STATUSES } from "@/lib/lead-status";
-import { uploadRequestSchema } from "@/lib/seller-schema";
 import { parseUtm } from "@/lib/utm";
 import { clientIpFrom } from "./client-ip";
 import { db } from "./db";
@@ -16,52 +13,11 @@ import { UserFacingError } from "./errors";
 import { enqueueLeadEmails, getBoss } from "./jobs";
 import { consumeRateLimit } from "./rate-limit";
 import type { StaffUser } from "./staff-policy";
-import { headObject, presignUpload, readObjectStart } from "./storage";
 
 /** Per client IP. Generous enough for an office or mobile network sharing one address. */
 export const LEAD_IP_RULE = { max: 10, windowSeconds: 60 * 60 };
 
-const LEAD_FIELDS = ["firstName", "fatherName", "lastName", "nativePlace", "nativePlaceOther", "address", "city", "state", "pincode", "phone", "email", "businessCategory", "industryOther", "website", "instagram", "mapsLink", "upiTransactionId", "paymentProof"] as const;
-
-// ───────────── Payment screenshot (browser → storage directly, like seller documents) ─────────────
-
-/** Per client IP: a few retries per visitor, without letting anyone fill the bucket. */
-const PAYMENT_UPLOAD_RULE = { max: 20, windowSeconds: 60 * 60 };
-const PAYMENT_UPLOAD_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-const paymentUploadSchema = uploadRequestSchema.omit({ kind: true });
-
-/**
- * Step 1: check the declared file and hand back a 5-minute URL the browser PUTs it to. Visitors have
- * no account, so the upload has no user; the random key is what ties it to this visitor's form.
- */
-export async function createPaymentUpload(raw: unknown, headers: Headers): Promise<{ key: string; uploadUrl: string }> {
-  const parsed = paymentUploadSchema.safeParse(raw);
-  if (!parsed.success) throw new UserFacingError(parsed.error.issues[0]?.message ?? "This file cannot be uploaded.");
-  const { fileName, contentType, sizeBytes } = parsed.data;
-
-  const ip = clientIpFrom(headers, env().CLIENT_IP_HEADER);
-  const limit = await consumeRateLimit(`payment-upload:ip:${ip ?? "unknown"}`, PAYMENT_UPLOAD_RULE);
-  if (!limit.allowed) throw new UserFacingError("Too many uploads. Please wait a while and try again.");
-
-  const key = `lead-payments/${crypto.randomUUID()}.${DOCUMENT_TYPES[contentType]}`;
-  await db().upload.create({ data: { key, purpose: "LEAD_PAYMENT", fileName, contentType, sizeBytes } });
-  return { key, uploadUrl: await presignUpload(key, contentType, sizeBytes) };
-}
-
-/** Step 2, at submission: unused, recent, really in storage at the declared size, and really a PDF, JPG or PNG. */
-async function verifyPaymentUpload(key: string): Promise<{ key: string; fileName: string }> {
-  const fail = (message: string): never => {
-    throw new UserFacingError("Please correct the highlighted fields.", { paymentProof: message });
-  };
-  const upload = await db().upload.findFirst({
-    where: { key, purpose: "LEAD_PAYMENT", claimedAt: null, createdAt: { gt: new Date(Date.now() - PAYMENT_UPLOAD_MAX_AGE_MS) } },
-  });
-  if (!upload) return fail("This screenshot has expired. Please choose it again.");
-  const stored = await headObject(key);
-  if (!stored || stored.sizeBytes !== upload.sizeBytes) return fail("The screenshot did not finish uploading. Please choose it again.");
-  if (detectDocumentType(await readObjectStart(key, 8)) !== upload.contentType) return fail("This file is not a real JPG, PNG or PDF. Please upload the screenshot itself.");
-  return upload;
-}
+const LEAD_FIELDS = ["firstName", "fatherName", "lastName", "nativePlace", "nativePlaceOther", "address", "city", "state", "pincode", "phone", "email", "businessCategory", "industryOther", "website", "instagram", "mapsLink"] as const;
 
 /**
  * Public lead form submission. The server re-validates everything the browser checked, confirms
@@ -71,7 +27,7 @@ async function verifyPaymentUpload(key: string): Promise<{ key: string; fileName
 export async function submitLead(form: FormData, headers: Headers): Promise<void> {
   // No hidden "honeypot" field any more: browsers' autofill filled it (Chrome put a saved company name in
   // "company_website"), and real registrations were thanked and silently dropped (2026-10-21). Bots are
-  // stopped by the per-network limit below and the payment screenshot every registration must upload.
+  // stopped by the per-network limit below, and the team approves every registration by hand.
   const ip = clientIpFrom(headers, env().CLIENT_IP_HEADER);
   const limit = await consumeRateLimit(`lead:ip:${ip ?? "unknown"}`, LEAD_IP_RULE);
   if (!limit.allowed) {
@@ -85,7 +41,7 @@ export async function submitLead(form: FormData, headers: Headers): Promise<void
     industryIds: form.getAll("industryIds").map(String), // one value per chosen industry
   });
   if (!parsed.success) throw new UserFacingError("Please correct the highlighted fields.", fieldErrors(parsed.error));
-  const { industryIds, industryOther, nativePlace, nativePlaceOther, website, instagram, mapsLink, paymentProof, ...data } = parsed.data;
+  const { industryIds, industryOther, nativePlace, nativePlaceOther, website, instagram, mapsLink, ...data } = parsed.data;
   const other = industryIds.includes(OTHER_INDUSTRY);
   const listed = industryIds.filter((id) => id !== OTHER_INDUSTRY);
 
@@ -98,13 +54,9 @@ export async function submitLead(form: FormData, headers: Headers): Promise<void
   if (found !== listed.length) {
     throw new UserFacingError("Please correct the highlighted fields.", { industryIds: "Choose industries from the list." });
   }
-  const proof = await verifyPaymentUpload(paymentProof);
 
   const boss = await getBoss();
   await db().$transaction(async (tx) => {
-    // Claimed in the same transaction as the lead, so one screenshot can never back two leads.
-    const { count } = await tx.upload.updateMany({ where: { key: proof.key, claimedAt: null }, data: { claimedAt: new Date() } });
-    if (count === 0) throw new UserFacingError("Please correct the highlighted fields.", { paymentProof: "This screenshot was already used. Please choose it again." });
     const lead = await tx.lead.create({
       data: {
         ...data,
@@ -115,9 +67,6 @@ export async function submitLead(form: FormData, headers: Headers): Promise<void
         website: website || null,
         instagram: instagram || null,
         mapsLink: mapsLink || null,
-        tenureMonths: FEE.months, // the subscription the fee bought, from today
-        paymentProofKey: proof.key,
-        paymentProofName: proof.fileName,
         sourceIp: ip,
         userAgent: headers.get("user-agent")?.slice(0, 512) ?? null,
         utm: parseUtm(form.get("utm")) ?? undefined,
@@ -180,10 +129,6 @@ export async function listLeads(params: LeadListParams) {
         businessCategory: true,
         status: true,
         decision: true,
-        payment: true,
-        tenureMonths: true,
-        subscriptionFrom: true,
-        subscriptionUntil: true,
         createdAt: true,
         industries: { select: { name: true }, orderBy: { name: "asc" } },
         industryOther: true,
@@ -234,77 +179,46 @@ export async function changeLeadStatus(input: Record<string, unknown>, actor: St
 const decisionSchema = z.object({
   leadId: z.uuid(),
   decision: z.enum(LEAD_DECISIONS, { error: "Choose Pending, Approved or Rejected." }),
-  // The registration itself, or its payment (an admin checks the screenshot): the same three choices, separate.
-  subject: z.enum(["APPROVAL", "PAYMENT"]).default("APPROVAL"),
 });
 
 /** Approves or rejects a lead, or puts it back to pending, and records who did it and when, atomically. */
 export async function decideLead(input: Record<string, unknown>, actor: StaffUser): Promise<void> {
   const parsed = decisionSchema.safeParse(input);
   if (!parsed.success) throw new UserFacingError("Please correct the highlighted fields.", fieldErrors(parsed.error));
-  const { leadId, decision, subject } = parsed.data;
-  const payment = subject === "PAYMENT";
+  const { leadId, decision } = parsed.data;
 
   await db().$transaction(async (tx) => {
-    const lead = await tx.lead.findUnique({ where: { id: leadId }, select: { decision: true, payment: true, userId: true } });
+    const lead = await tx.lead.findUnique({ where: { id: leadId }, select: { decision: true, userId: true } });
     if (!lead) throw new UserFacingError("This lead no longer exists.");
-    const current = payment ? lead.payment : lead.decision;
-    if (current === decision) throw new UserFacingError(`This ${payment ? "payment" : "lead"} is already ${LEAD_DECISION_LABELS[decision].toLowerCase()}.`);
+    if (lead.decision === decision) throw new UserFacingError(`This lead is already ${LEAD_DECISION_LABELS[decision].toLowerCase()}.`);
     // Conditional update: if someone else decided since we read it, nothing happens.
-    const { count } = await tx.lead.updateMany({
-      where: payment ? { id: leadId, payment: current } : { id: leadId, decision: current },
-      data: payment ? { payment: decision } : { decision },
-    });
+    const { count } = await tx.lead.updateMany({ where: { id: leadId, decision: lead.decision }, data: { decision } });
     if (count === 0) throw new UserFacingError("Someone else changed this lead a moment ago. Reload the page to see the latest decision.");
-    await tx.leadDecisionChange.create({ data: { leadId, subject, fromDecision: current, toDecision: decision, actorId: actor.id } });
+    await tx.leadDecisionChange.create({ data: { leadId, fromDecision: lead.decision, toDecision: decision, actorId: actor.id } });
     // A login made for it works only while the registration is approved: switched off (and signed out
     // everywhere) when it is rejected or put back to pending, on again when approved.
-    if (!payment && lead.userId) {
+    if (lead.userId) {
       await tx.user.update({ where: { id: lead.userId }, data: { disabledAt: decision === "APPROVED" ? null : new Date() } });
       if (decision !== "APPROVED") await tx.session.deleteMany({ where: { userId: lead.userId } });
     }
   });
 }
 
-const DATE_INPUT = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date.").transform((v) => new Date(`${v}T00:00:00.000Z`)).refine((d) => !Number.isNaN(d.getTime()), "Choose a date.");
-const subscriptionSchema = z
-  .object({
-    leadId: z.uuid(),
-    from: DATE_INPUT,
-    months: z.coerce.number({ error: "Enter the number of months." }).int("Enter whole months.").min(1, "At least 1 month.").max(120, "At most 120 months."),
-    until: DATE_INPUT,
-  })
-  .refine((v) => v.until >= v.from, { path: ["until"], message: "The end date must be on or after the start date." });
-
-/** Sets a registration's subscription by hand: start, tenure in months and end date (recorded in the audit log). */
-export async function updateLeadSubscription(input: Record<string, unknown>, actor: StaffUser): Promise<void> {
-  const parsed = subscriptionSchema.safeParse(input);
-  if (!parsed.success) throw new UserFacingError("Please correct the highlighted fields.", fieldErrors(parsed.error));
-  const { leadId, from, months, until } = parsed.data;
-  await db().$transaction(async (tx) => {
-    const { count } = await tx.lead.updateMany({ where: { id: leadId }, data: { subscriptionFrom: from, subscriptionUntil: until, tenureMonths: months } });
-    if (count === 0) throw new UserFacingError("This lead no longer exists.");
-    const day = (d: Date) => d.toISOString().slice(0, 10);
-    await tx.auditLog.create({ data: { actorId: actor.id, action: "LEAD_SUBSCRIPTION_CHANGED", entityType: "Lead", entityId: leadId, details: { from: day(from), months, until: day(until) } } });
-  });
-}
-
-/** Paid registrations for the Subscriptions tab: payment approved (and not rejected), ending soonest first. */
+/** Registrations that paid while there was a fee, for the Subscriptions tab: payment approved (and not rejected), ending soonest first. */
 export async function listPaidLeads() {
   const leads = await db().lead.findMany({
     where: { payment: "APPROVED", decision: { not: "REJECTED" } },
     select: { id: true, fullName: true, phone: true, businessCategory: true, createdAt: true, tenureMonths: true, subscriptionFrom: true, subscriptionUntil: true },
   });
-  // ponytail: sorted in memory (dates may be computed, not stored); page it if this grows past a few hundred.
+  // Sorted in memory (dates may be computed, not stored). No paging: registration is free now, so the list no longer grows.
   return leads
     .map((lead) => ({ ...lead, subscription: leadSubscription(lead) }))
     .filter((lead) => lead.subscription)
     .sort((a, b) => a.subscription!.until.getTime() - b.subscription!.until.getTime());
 }
 
-/** Registrations that gave a UPI transaction ID, newest first: the UPI transactions tab and its spreadsheet. */
+/** Registrations that gave a UPI transaction ID while there was a fee, newest first: the UPI transactions tab and its spreadsheet. */
 export function listUpiTransactions() {
-  // ponytail: no paging, the download needs every row anyway; page the tab if it grows past a few thousand.
   return db().lead.findMany({
     where: { upiTransactionId: { not: null } },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],

@@ -11,16 +11,15 @@ import { SendForApproval } from "../dashboard/send-for-approval";
 type MyProduct = Awaited<ReturnType<typeof listMyProducts>>[number];
 
 /** Why buyers can or cannot see a product, worst first. `awaiting`: the seller is not approved yet. */
-function stateOf(p: MyProduct, subscriptionActive: boolean, awaiting = false) {
+function stateOf(p: MyProduct, awaiting = false) {
   return p.removedAt ? "removed"
     : p.isHidden ? "hidden"
     : awaiting ? "awaiting"
     : !p.industry.isActive ? "industryInactive"
-    : !subscriptionActive ? "subscriptionInactive"
     : "live";
 }
 
-export const isLive = (p: MyProduct, subscriptionActive: boolean) => stateOf(p, subscriptionActive) === "live";
+export const isLive = (p: MyProduct) => stateOf(p) === "live";
 
 /** A suspended seller cannot change their listing. */
 export function SuspendedListing({ t }: { t: Messages }) {
@@ -52,20 +51,19 @@ export function ReviewTogether({ t, ready, detailsSaved }: { t: Messages; ready:
 }
 
 /** The seller's products as rows: main photo, name, industry, counts and whether buyers see it. */
-export function MyProductList({ products, subscriptionActive, awaitingLabel, t }: { products: MyProduct[]; subscriptionActive: boolean; awaitingLabel?: string; t: Messages }) {
+export function MyProductList({ products, awaitingLabel, t }: { products: MyProduct[]; awaitingLabel?: string; t: Messages }) {
   const s = t.sellerArea;
   const badges = {
     removed: { label: s.removedBadge, variant: "destructive" },
     hidden: { label: s.hiddenBadge, variant: "outline" },
     awaiting: { label: awaitingLabel ?? "", variant: "secondary" },
     industryInactive: { label: s.industryInactive, variant: "outline" },
-    subscriptionInactive: { label: s.subscriptionInactive, variant: "outline" },
     live: { label: s.live, variant: "default" },
   } as const;
   return (
     <ul className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card">
       {products.map((product) => {
-        const badge = badges[stateOf(product, subscriptionActive, !!awaitingLabel)];
+        const badge = badges[stateOf(product, !!awaitingLabel)];
         return (
           <li key={product.id} className="flex items-center gap-4 p-4">
             <div className="size-16 shrink-0 overflow-hidden rounded-md bg-secondary">

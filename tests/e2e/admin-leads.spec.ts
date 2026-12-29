@@ -1,22 +1,31 @@
 import { expect, test, type Page } from "@playwright/test";
 import { choose, expectAccessible, fillLeadForm, newPage, unique } from "./helpers";
+import { withDb } from "./member";
 import { signInAs, STAFF, uniqueIp } from "./staff";
 
-async function submitLead(page: Page, name: string, email: string, upiTransactionId?: string) {
+async function submitLead(page: Page, name: string, email: string) {
   await page.goto("/?utm_source=newsletter&utm_campaign=diwali&ignored=1"); // arrives by a campaign link
   await page.waitForFunction(() => sessionStorage.getItem("harsol27.utm"));
   await page.goto("/Seller-Registration");
-  await fillLeadForm(page, { name, phone: "98250 54321", email, category: "Trading", industry: "Ceramics & Tiles", upiTransactionId });
+  await fillLeadForm(page, { name, phone: "98250 54321", email, category: "Trading", industry: "Ceramics & Tiles" });
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByRole("status")).toContainText("We have received your details");
 }
 
-test("a seller's UPI transaction ID reaches the UPI transactions tab, its download and the lead", async ({ browser }) => {
+test("payments from while registering had a fee stay on record, read-only: the lead, Subscriptions, and the UPI transactions tab with its download", async ({ browser }) => {
   const name = `Lead Upi Journey ${unique()}`;
   const upiTransactionId = `T${Date.now()}`;
   const visitor = await newPage(browser, uniqueIp());
-  await submitLead(visitor, name, `upi.${unique()}@example.test`, upiTransactionId);
+  const email = `upi.${unique()}@example.test`;
+  await submitLead(visitor, name, email);
   await visitor.close();
+  // As the form and an admin left it back then: 12 months from 1 Nov 2026, payment approved.
+  await withDb((db) =>
+    db.query(
+      `UPDATE "Lead" SET "upiTransactionId" = $2, "payment" = 'APPROVED', "tenureMonths" = 12, "subscriptionFrom" = '2026-11-01', "subscriptionUntil" = '2027-10-31' WHERE "email" = $1`,
+      [email, upiTransactionId],
+    ),
+  );
 
   const page = await (await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": uniqueIp() } })).newPage();
   await signInAs(page, STAFF.admin);
@@ -30,6 +39,12 @@ test("a seller's UPI transaction ID reaches the UPI transactions tab, its downlo
 
   await row.getByRole("link", { name }).click();
   await expect(page.getByText(upiTransactionId)).toBeVisible();
+  await expect(page.getByText("12 months: 1 Nov 2026 to 31 Oct 2027", { exact: true })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: /^Payment for/ })).toHaveCount(0);
+
+  await page.goto("/admin/subscriptions");
+  const paid = page.getByRole("region", { name: "Seller registrations" }).getByRole("row", { name: new RegExp(name) });
+  for (const text of ["1 Nov 2026", "31 Oct 2027", "12 months"]) await expect(paid).toContainText(text);
 });
 
 test("admin finds a new lead, sees staff-only details, and changes its status with history", async ({ browser }) => {
@@ -54,7 +69,6 @@ test("admin finds a new lead, sees staff-only details, and changes its status wi
   // shows a choice at once; each step waits for the save itself before reloading to check it stuck.
   const approval = page.getByRole("row", { name: new RegExp(name) }).getByRole("combobox", { name: new RegExp(`^Approval for ${name}`) });
   await expect(approval).toHaveText("Pending");
-  const row = page.getByRole("row", { name: new RegExp(name) });
   for (const choice of ["Approved", "Rejected", "Pending"]) {
     await approval.click();
     await expect(page.getByRole("listbox").getByRole("option")).toHaveText(["Pending", "Approved", "Rejected"]);
@@ -66,20 +80,14 @@ test("admin finds a new lead, sees staff-only details, and changes its status wi
     await expect(approval).toHaveText(choice);
     await page.reload();
     await expect(approval).toHaveText(choice);
-    // The subscription waits for an admin to check the payment (none once the registration is rejected).
-    await expect(row.getByText(choice === "Rejected" ? "None" : "Payment to check", { exact: true })).toBeVisible();
   }
 
   await page.getByRole("link", { name }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
-  await expect(page.getByText(/^15 months: \d{1,2} \w{3} \d{4} to \d{1,2} \w{3} \d{4}, once the payment is approved$/)).toBeVisible();
+  await expect(page.getByText("Payment", { exact: true })).toHaveCount(0); // registering is free
   await expect(page.getByText(ip)).toBeVisible(); // source IP is shown to staff
   await expect(page.getByText("source: newsletter · campaign: diwali")).toBeVisible(); // the campaign it came from
   await expect(page.getByText("Ceramics & Tiles")).toBeVisible();
-  // The payment screenshot opens through a short-lived storage link, for staff only.
-  const proof = await page.request.get(await page.getByRole("link", { name: "View the screenshot" }).getAttribute("href") ?? "", { maxRedirects: 0 });
-  expect(proof.status()).toBe(302);
-  expect(proof.headers().location).toContain("lead-payments/");
 
   await choose(page, "New status", "Contacted");
   await page.getByLabel("Note (optional)").fill("Spoke on the phone");
@@ -151,11 +159,6 @@ test("an approved registration gets a login from the team; an admin can reset it
   const saved = page.waitForResponse((r) => r.request().method() === "POST" && "next-action" in r.request().headers());
   await page.getByRole("option", { name: "Approved" }).click();
   await saved;
-  // The payment is checked separately: the subscription counts from then on.
-  await page.getByRole("combobox", { name: /^Payment for/ }).click();
-  const paid = page.waitForResponse((r) => r.request().method() === "POST" && "next-action" in r.request().headers());
-  await page.getByRole("option", { name: "Approved" }).click();
-  await paid;
   await page.reload();
   const username = `${name.split(" ")[2]!.toLowerCase()}`; // the unique part, so no other test has it
   await login.getByLabel("Username").fill(username);
@@ -180,7 +183,6 @@ test("an approved registration gets a login from the team; an admin can reset it
   await seller.goto("/account");
   const registration = seller.getByRole("region", { name: "Your seller registration" });
   await expect(registration).toContainText("Approved");
-  await expect(registration).toContainText(/15 months, \d{1,2} \w{3} \d{4} to \d{1,2} \w{3} \d{4}/);
 
   // Forgotten password: only an admin can reset it. The new one replaces the old, which stops working, and
   // the seller is signed out.
@@ -233,46 +235,6 @@ test("a new registration shows on the open leads list without a reload", async (
   const visitor = await newPage(browser);
   await submitLead(visitor, name, `live.${unique()}@example.test`);
   await expect(page.getByRole("link", { name })).toBeVisible({ timeout: 25_000 }); // checked every 10 seconds
-});
-
-test("an admin approves the payment, sets the subscription by hand, and the seller is listed under Subscriptions", async ({ browser }) => {
-  const name = `Lead Paid ${unique()}`;
-  const visitor = await newPage(browser);
-  await submitLead(visitor, name, `paid.${unique()}@example.test`);
-  await visitor.close();
-  const page = await (await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": uniqueIp() } })).newPage();
-  await signInAs(page, STAFF.admin);
-  await page.goto(`/admin/leads?q=${encodeURIComponent(name)}`);
-  await page.getByRole("link", { name }).click();
-  await expect(page.getByText(/, once the payment is approved$/)).toBeVisible();
-
-  // Payment: Pending → Approved, from the pill next to the screenshot.
-  const payment = page.getByRole("combobox", { name: `Payment for ${name}` });
-  await payment.click();
-  const saved = page.waitForResponse((r) => r.request().method() === "POST" && "next-action" in r.request().headers());
-  await page.getByRole("option", { name: "Approved" }).click();
-  await saved;
-  await page.reload();
-  await expect(payment).toHaveText("Approved");
-  await expect(page.getByText(/^15 months: \d{1,2} \w{3} \d{4} to \d{1,2} \w{3} \d{4}$/)).toBeVisible();
-  await expect(page.getByRole("region", { name: "Status history" }).getByText("Payment: Pending → Approved")).toBeVisible();
-
-  // Set by hand: a 12-month tenure from 1 Nov 2026 fills in the end date, which is saved with it.
-  const subscription = page.getByRole("region", { name: "Subscription" });
-  await subscription.getByLabel("Start date").fill("2026-11-01");
-  await subscription.getByLabel("Tenure (months)").fill("12");
-  await expect(subscription.getByLabel("End date")).toHaveValue("2027-10-31");
-  await subscription.getByRole("button", { name: "Save subscription" }).click();
-  await expect(subscription.getByRole("status")).toContainText("Subscription saved.");
-  await expect(page.getByText("12 months: 1 Nov 2026 to 31 Oct 2027", { exact: true })).toBeVisible();
-  await expectAccessible(page);
-
-  // Listed under Subscriptions with those dates.
-  await page.goto("/admin/subscriptions");
-  const row = page.getByRole("region", { name: "Seller registrations" }).getByRole("row", { name: new RegExp(name) });
-  await expect(row).toContainText("1 Nov 2026");
-  await expect(row).toContainText("31 Oct 2027");
-  await expect(row).toContainText("12 months");
 });
 
 test("a lead that does not exist shows the admin's own not-found page", async ({ browser }) => {

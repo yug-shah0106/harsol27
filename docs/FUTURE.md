@@ -12,8 +12,7 @@ automatic part runs with `scripts/preflight.ts`.
       done yet, point it at the hosting (Phase 8), and redirect `www.harsol27.com` to it.
 - [ ] **Verified email sending domain** in Resend (SPF, DKIM, DMARC on the domain's DNS). Until then
       emails go through Resend's test sender, which only delivers to the Resend account's own address,
-      so lead confirmations to visitors and every seller email (decisions, inquiries, renewal
-      reminders) are **not delivered**. Then set `EMAIL_FROM` to an address on it.
+      so lead confirmations to visitors and every seller email (decisions, inquiries) are **not delivered**. Then set `EMAIL_FROM` to an address on it.
 - [ ] **Hosting on AWS**: choose the service and region, and put Cloudflare in front (switch
       `CLIENT_IP_HEADER` to `cf-connecting-ip`). Backups, restore and monitoring are built (Phase 8);
       they need a second R2 bucket for off-site copies and an uptime monitor account.
@@ -58,9 +57,8 @@ automatic part runs with `scripts/preflight.ts`.
 
 - [ ] Phase 3 follow-up: should staff also record **GSTIN / PAN numbers** as text, for searching?
 
-- [ ] **How sellers pay and renew**: the price and payment details to show sellers (on their
-      Subscription page and in reminder emails). Today they are told to reply to a reminder or contact
-      the team; replies go to the team alert address (`TEAM_ALERT_EMAILS`).
+- [x] 2026-12-29: registering and selling are free: no fee, payment details or renewals (client). Open: what the
+      team tells sellers who already paid, and whether they are refunded.
 
 ## Technical follow-ups
 

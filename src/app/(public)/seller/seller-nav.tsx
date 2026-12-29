@@ -5,13 +5,12 @@ import { usePathname } from "next/navigation";
 import { useI18n } from "@/components/i18n";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
-// Inquiries and subscription appear once the company is verified (approved); the product listing says how to get there.
+// Inquiries appear once the company is verified (approved); the product listing says how to get there.
 const LINKS = [
   { href: "/seller/dashboard", key: "dashboard", approvedOnly: false },
   { href: "/seller/companyverification", key: "verification", approvedOnly: false },
   { href: "/seller/products", key: "products", approvedOnly: false },
   { href: "/seller/inquiries", key: "inquiries", approvedOnly: true },
-  { href: "/seller/subscription", key: "subscription", approvedOnly: true },
 ] as const;
 
 export function SellerNav({ approved = true }: { approved?: boolean }) {

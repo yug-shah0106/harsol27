@@ -40,11 +40,6 @@ describe("lead emails", () => {
     for (const line of ["Name: Asha Ramesh Patel", "Middle name: Ramesh", "Native place: Harsol", "Address: 12 Station Road", "City: Talod", "State: Gujarat", "Pincode: 383215", "Category: Trading"]) expect(text).toContain(line);
   });
 
-  it("tells the team whether a payment screenshot came with it", () => {
-    expect(leadTeamAlertEmail({ ...lead, paymentProofKey: "lead-payments/x.png" }, ["t@example.com"], "https://x.test").text).toContain("Payment screenshot: Added");
-    expect(leadTeamAlertEmail({ ...lead, paymentProofKey: null }, ["t@example.com"], "https://x.test").text).toContain("Payment screenshot: Not added");
-  });
-
   it("uses a stable idempotency key per lead and email type, so retries cannot double-send", () => {
     expect(leadConfirmationEmail(lead).idempotencyKey).toBe(`lead-confirmation/${lead.id}`);
     expect(leadTeamAlertEmail(lead, ["team@example.com"], "https://x.test").idempotencyKey).toBe(`lead-team-alert/${lead.id}`);

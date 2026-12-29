@@ -30,8 +30,8 @@ beforeAll(async () => {
   await db().seller.update({ where: { id: visibleSeller.id }, data: { city: "Morbi", companyName: `Morbi Tiles ${run}` } });
   product = await makeProduct(visibleSeller.id, industry.id, { name: `Vitrified floor tile ${run}`, description: "Glossy 600x600 vitrified tiles for floors." });
   hidden = await makeProduct(visibleSeller.id, industry.id, { name: `Hidden tile ${run}`, isHidden: true });
-  const { seller: unpaid } = await makeSeller({ paidUntil: null });
-  await makeProduct(unpaid.id, industry.id, { name: `Unpaid tile ${run}` });
+  const { seller: pending } = await makeSeller({ status: "PENDING" });
+  await makeProduct(pending.id, industry.id, { name: `Pending tile ${run}` });
 });
 
 afterAll(async () => {
@@ -47,7 +47,7 @@ describe("search", () => {
     expect(items.map((p) => p.id)).toEqual([product.id]);
   });
 
-  it("never returns hidden products or products of sellers who are not paid up", async () => {
+  it("never returns hidden products or products of sellers who are not approved", async () => {
     const { items } = await search({ q: run });
     expect(items.map((p) => p.id)).toEqual([product.id]);
   });
